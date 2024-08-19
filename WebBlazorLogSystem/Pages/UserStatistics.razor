@@ -1,0 +1,95 @@
+﻿@page "/userstatistics"
+
+@using WebBlazorLogSystem.Models
+@using Microsoft.AspNetCore.WebUtilities
+@inject HttpClient Http
+
+<h3>User Creation Statistics</h3>
+<link href="css/UserCss/UserStatistik.css" rel="stylesheet" />
+
+<div>
+    <label>Start Date:</label>
+    <input type="date" @bind="filter.StartDate" />
+</div>
+<div>
+    <label>End Date:</label>
+    <input type="date" @bind="filter.EndDate" />
+</div>
+<button @onclick="LoadUserStatistics">Load Statistics</button>
+
+@if (userCreationData == null)
+{
+    <p>Loading...</p>
+}
+else if (userCreationData.Count == 0)
+{
+    <p>No user data available.</p>
+}
+else
+{
+    <div class="bar-chart">
+        <div class="y-axis">
+            @foreach (var data in userCreationData.OrderByDescending(u => u.UserCount))
+            {
+                <div class="y-label">@data.UserCount</div>
+            }
+        </div>
+        <div class="bars">
+            @foreach (var data in userCreationData)
+            {
+                <div class="bar" style="height: @(data.UserCount * 10)px;">
+                    <span>@data.UserCount</span>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="x-axis">
+        @foreach (var data in userCreationData)
+        {
+            <div class="x-label">@data.Date.ToString("dd-MM")</div>
+        }
+    </div>
+}
+
+@code {
+    private UserCreationFilterWeb filter = new UserCreationFilterWeb
+        {
+            StartDate = new DateTime(DateTime.Now.Year, 1, 1),
+            EndDate = DateTime.Now
+        };
+
+    private List<UserCreationDataWeb> userCreationData;
+
+    private async Task LoadUserStatistics()
+    {
+        try
+        {
+            var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/User/userstatistics", new Dictionary<string, string>
+            {
+                { "StartDate", filter.StartDate.ToString("yyyy-MM-dd") },
+                { "EndDate", filter.EndDate.ToString("yyyy-MM-dd") }
+            });
+
+            userCreationData = await Http.GetFromJsonAsync<List<UserCreationDataWeb>>(uri);
+
+            if (userCreationData != null && userCreationData.Any())
+            {
+                Console.WriteLine($"Fetched {userCreationData.Count} records.");
+                StateHasChanged(); // Opdaterer UI med den nye data
+            }
+            else
+            {
+                Console.WriteLine("No data fetched or error occurred.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching user statistics: {ex.Message}");
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUserStatistics();
+    }
+}

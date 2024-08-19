@@ -1,0 +1,57 @@
+﻿@page "/AddUser"
+
+@using WebBlazorLogSystem.Models
+@inject HttpClient Http
+
+<h3>Create User</h3>
+<link href="css/UserCss/CreateUserCss.css" rel="stylesheet" />
+<div>
+    <label>Username:</label>
+    <input type="text" @bind="newUser.Username" />
+</div>
+<div>
+    <label>Email:</label>
+    <input type="email" @bind="newUser.Email" />
+</div>
+<div>
+    <label>Phone Number:</label>
+    <input type="text" @bind="newUser.PhoneNumber" />
+</div>
+<div>
+    <label>Password:</label>
+    <input type="password" @bind="newUser.Password" />
+</div>
+
+<button @onclick="CreateUsers">Create User</button>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p>@message</p>
+}
+
+@code {
+    private CreateUserWeb newUser = new CreateUserWeb();
+    private string message;
+
+    private async Task CreateUsers()
+    {
+        try
+        {
+            // Brug det samme endpoint som virker i Postman
+            var response = await Http.PostAsJsonAsync("https://localhost:7173/api/User/Create", newUser);
+
+            if (response.IsSuccessStatusCode)
+            {
+                message = "User created successfully!";
+            }
+            else
+            {
+                message = "Failed to create user. Error: " + response.ReasonPhrase;
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Error: {ex.Message}";
+        }
+    }
+}

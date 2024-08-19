@@ -1,0 +1,6 @@
+@APILogSystem_HostAddress = http://localhost:5016
+
+GET {{APILogSystem_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
