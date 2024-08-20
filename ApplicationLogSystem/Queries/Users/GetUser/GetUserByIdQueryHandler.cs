@@ -1,26 +1,42 @@
 ﻿using DomainLogSystem.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Queries.Users.Interface;
+using ApplicationLogSystem.Services.Interface;
+using System;
 
 namespace ApplicationLogSystem.Queries.Users.GetUser
 {
     public class GetUserByIdQueryHandler : IGetUserHandler
     {
         private readonly IUserRepository _userRepository;
+        private readonly IErrorLoggingService _errorLoggingService;
 
-        public GetUserByIdQueryHandler(IUserRepository userRepository)
+        public GetUserByIdQueryHandler(IUserRepository userRepository, IErrorLoggingService errorLoggingService)
         {
             _userRepository = userRepository;
+            _errorLoggingService = errorLoggingService;
         }
 
         public User Handle(GetUserByIdQuery query)
         {
-            return _userRepository.GetById(query.UserId);
+            try
+            {
+                var user = _userRepository.GetById(query.UserId);
+
+                // Kontrollér om brugeren blev fundet
+                if (user == null)
+                {
+                    throw new ArgumentException($"User with ID {query.UserId} does not exist.");
+                }
+
+                return user;
+            }
+            catch (Exception ex)
+            {
+                // Log fejl og kast undtagelse
+                _errorLoggingService.LogErrorAsync(ex, "GetUserByIdQueryHandler").Wait();
+                throw;
+            }
         }
     }
 }

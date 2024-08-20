@@ -1,0 +1,24 @@
+﻿using ApplicationLogSystem.Command.LogofOwnSystem.Interface;
+using ApplicationLogSystem.Services;
+using DomainLogSystem.Models;
+using Microsoft.AspNetCore.SignalR;
+using System.Threading.Tasks;
+
+namespace InfrastructureLogSystem.SignalR
+{
+    public class SignalRNotificationService : INotificationService
+    {
+        private readonly IHubContext<LogHub> _logHubContext;
+
+        public SignalRNotificationService(IHubContext<LogHub> logHubContext)
+        {
+            _logHubContext = logHubContext;
+        }
+
+        public async Task NotifyLogCreatedAsync(Log log)
+        {
+            await _logHubContext.Clients.All.SendAsync("ReceiveLogUpdate", log);
+        }
+
+    }
+}

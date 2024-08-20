@@ -26,5 +26,7 @@ namespace ApplicationLogSystem.IRepository
 
         // Opdateret metode til at tage en query parameter
         List<UserCreationData> GetUserCreationStatistics(GetUserCreationStatisticsQuery query);
+
+        bool IsEmailRegistered(string email);
     }
 }

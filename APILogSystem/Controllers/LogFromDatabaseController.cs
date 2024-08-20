@@ -1,0 +1,83 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using ApplicationLogSystem.IRepository;
+using DomainLogSystem.Models;
+using ApplicationLogSystem.Services.Interface;
+
+namespace APILogSystem.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class LogFromDatabaseController : ControllerBase
+    {
+        private readonly ILogRepository _logRepository;
+        private readonly IErrorLoggingService _errorLoggingService;
+
+        public LogFromDatabaseController(ILogRepository logRepository, IErrorLoggingService errorLoggingService)
+        {
+            _logRepository = logRepository;
+            _errorLoggingService = errorLoggingService;
+        }
+
+        // GET api/GetLogFromDatabase
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<Log>>> Get()
+        {
+            try
+            {
+                // Hent alle logs fra databasen
+                var logs = await _logRepository.GetAllAsync();
+                return Ok(logs);
+            }
+            catch (Exception ex)
+            {
+                // Log fejl og returner en serverfejl
+                await _errorLoggingService.LogErrorAsync(ex, "GetLogs");
+                return StatusCode(500, "An error occurred while retrieving logs.");
+            }
+        }
+
+        // GET api/GetLogFromDatabase/{id}
+        [HttpGet("{id}")]
+        public async Task<ActionResult<Log>> Get(int id)
+        {
+            try
+            {
+                // Hent en specifik log baseret på ID
+                var log = await _logRepository.GetByIdAsync(id);
+                if (log == null)
+                {
+                    var ex = new ArgumentException($"Log with ID {id} does not exist.");
+                    await _errorLoggingService.LogErrorAsync(ex, "GetLogById");
+                    return NotFound(ex.Message);
+                }
+                return Ok(log);
+            }
+            catch (Exception ex)
+            {
+                // Log fejl og returner en serverfejl
+                await _errorLoggingService.LogErrorAsync(ex, "GetLogById");
+                return StatusCode(500, "An error occurred while retrieving the log.");
+            }
+        }
+
+        // POST api/GetLogFromDatabase/fetch
+        [HttpPost("fetch")]
+        public async Task<ActionResult<IEnumerable<Log>>> FetchLogsFromApi([FromBody] string apiUrl)
+        {
+            try
+            {
+                // Hent logs fra eksternt API og gem dem i databasen
+                var logs = await _logRepository.FetchLogsFromApiAsync(apiUrl);
+                return Ok(logs);
+            }
+            catch (Exception ex)
+            {
+                // Log fejl og returner en serverfejl
+                await _errorLoggingService.LogErrorAsync(ex, "FetchLogsFromApi");
+                return StatusCode(500, "An error occurred while fetching logs from the API.");
+            }
+        }
+    }
+}

@@ -20,8 +20,8 @@ namespace InfrastructureLogSystem.Repository
         public int Create(User user)
         {
             _dbContext.Users.Add(user);
-            _dbContext.SaveChanges();  // Gem ændringerne i databasen
-            return user.UserId;  // Returner den auto-genererede UserId
+            _dbContext.SaveChanges();
+            return user.UserId;
         }
 
         public void Update(User user)
@@ -35,7 +35,7 @@ namespace InfrastructureLogSystem.Repository
                 existingUser.Password = user.Password;
 
                 _dbContext.Users.Update(existingUser);
-                _dbContext.SaveChanges();  // Gem ændringerne i databasen
+                _dbContext.SaveChanges();
             }
         }
 
@@ -45,25 +45,25 @@ namespace InfrastructureLogSystem.Repository
             if (user != null)
             {
                 _dbContext.Users.Remove(user);
-                _dbContext.SaveChanges();  // Gem ændringerne i databasen
+                _dbContext.SaveChanges();
             }
         }
 
         public User GetById(int userId)
         {
-            return _dbContext.Users.Find(userId);  // Hent brugeren fra databasen
+            return _dbContext.Users.Find(userId);
         }
 
         public IEnumerable<User> GetAll(GetAllUsersQuery query)
         {
-            return _dbContext.Users.ToList();  // Returner alle brugere fra databasen
+            return _dbContext.Users.ToList();
         }
 
         public List<UserCreationData> GetUserCreationStatistics(GetUserCreationStatisticsQuery query)
         {
             return _dbContext.Users
-                .Where(u => u.CreatedDate >= query.StartDate && u.CreatedDate <= query.EndDate) // Filtrer på dato-intervallet
-                .Where(u => u.CreatedDate != DateTime.MinValue) // Filtrer ud ugyldige CreatedDate-værdier
+                .Where(u => u.CreatedDate >= query.StartDate && u.CreatedDate <= query.EndDate)
+                .Where(u => u.CreatedDate != DateTime.MinValue)
                 .GroupBy(u => u.CreatedDate.Date)
                 .Select(g => new UserCreationData
                 {
@@ -73,5 +73,11 @@ namespace InfrastructureLogSystem.Repository
                 .ToList();
         }
 
+        // Implementering af IsEmailRegistered
+        public bool IsEmailRegistered(string email)
+        {
+            return _dbContext.Users.Any(u => u.Email == email);
+        }
     }
+
 }

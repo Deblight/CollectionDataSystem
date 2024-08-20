@@ -1,4 +1,6 @@
+using ApplicationLogSystem.Services.Interface;
 using InfrastructureLogSystem.DependencyInjection;
+using InfrastructureLogSystem.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,7 +20,7 @@ builder.Services.AddCors(options =>
 
 // Register infrastructure services via the ServiceContainer
 builder.Services.AddInfrastructureServices(builder.Configuration);
-
+builder.Services.AddSignalR();
 var app = builder.Build();
 
 // Enable CORS policy
@@ -37,4 +39,12 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
+
+// Manual call to DoSomeDatabaseWorkAsync for testing with a string parameter
+using (var scope = app.Services.CreateScope())
+{
+    var databaseService = scope.ServiceProvider.GetRequiredService<ISomeDatabaseService>();
+    await databaseService.DoSomeDatabaseWorkAsync();
+}
+
 app.Run();

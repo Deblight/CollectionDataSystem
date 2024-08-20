@@ -8,8 +8,10 @@ using ApplicationLogSystem.Queries.Users.GetUser;
 using ApplicationLogSystem.Queries.Users.Interface;
 using ApplicationLogSystem.Queries.Users.GetUserTIme;
 using DomainLogSystem.Models;
+using ApplicationLogSystem.Services.Interface;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace APILogSystem.Controllers
 {
@@ -23,13 +25,15 @@ namespace APILogSystem.Controllers
         private readonly IGetAllUsersHandler _getAllUsersHandler;
         private readonly IGetUserHandler _getUserHandler;
         private readonly IGetUserCreationStatisticsHandler _getUserCreationStatisticsHandler;
+        private readonly IErrorLoggingService _errorLoggingService; // Tilføj ErrorLoggingService
 
         public UserController(ICreateUserHandler createUserHandler,
                               IUpdateUserHandler updateUserHandler,
                               IDeleteUserHandler deleteUserHandler,
                               IGetAllUsersHandler getAllUsersHandler,
                               IGetUserHandler getUserHandler,
-                              IGetUserCreationStatisticsHandler getUserCreationStatisticsHandler)
+                              IGetUserCreationStatisticsHandler getUserCreationStatisticsHandler,
+                              IErrorLoggingService errorLoggingService) // Initialiser ErrorLoggingService
         {
             _createUserHandler = createUserHandler;
             _updateUserHandler = updateUserHandler;
@@ -37,77 +41,133 @@ namespace APILogSystem.Controllers
             _getAllUsersHandler = getAllUsersHandler;
             _getUserHandler = getUserHandler;
             _getUserCreationStatisticsHandler = getUserCreationStatisticsHandler;
+            _errorLoggingService = errorLoggingService; // Initialiser ErrorLoggingService
         }
 
         // GET: api/User/GetAll
         [HttpGet("GetAll")]
         public ActionResult<IEnumerable<User>> GetUsers()
         {
-            var query = new GetAllUsersQuery(); // Customize query if needed
-            var users = _getAllUsersHandler.Handle(query);
-            return Ok(users);
+            try
+            {
+                var query = new GetAllUsersQuery(); // Customize query if needed
+                var users = _getAllUsersHandler.Handle(query);
+                return Ok(users);
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:GetUsers").Wait();
+                return StatusCode(500, "An error occurred while fetching users.");
+            }
         }
 
         // GET: api/User/Get/5
         [HttpGet("Get/{id}")]
         public ActionResult<User> GetUser(int id)
         {
-            var query = new GetUserByIdQuery { UserId = id };
-            var user = _getUserHandler.Handle(query);
-            if (user == null)
+            try
             {
-                return NotFound();
+                var query = new GetUserByIdQuery { UserId = id };
+                var user = _getUserHandler.Handle(query);
+                if (user == null)
+                {
+                    return NotFound();
+                }
+                return Ok(user);
             }
-            return Ok(user);
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:GetUser").Wait();
+                return StatusCode(500, "An error occurred while fetching the user.");
+            }
         }
 
-        // POST: api/User/Create
         [HttpPost("Create")]
         public ActionResult CreateUser([FromBody] CreateUserCommand command)
         {
-            if (command == null)
+            try
             {
-                return BadRequest("User data is required.");
-            }
+                if (command == null)
+                {
+                    return BadRequest("User data is required.");
+                }
 
-            var userId = _createUserHandler.Handle(command);
-            return CreatedAtAction(nameof(GetUser), new { id = userId }, null);
+                var userId = _createUserHandler.Handle(command);
+                return CreatedAtAction(nameof(GetUser), new { id = userId }, null);
+            }
+            catch (ArgumentException ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:CreateUser - ArgumentException").Wait();
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:CreateUser").Wait();
+                return StatusCode(500, "An error occurred while creating the user.");
+            }
         }
+
+
+
 
         // PUT: api/User/Update/5
         [HttpPut("Update/{id}")]
         public IActionResult UpdateUser(int id, [FromBody] UpdateUserCommand command)
         {
-            if (command == null || id != command.UserId)
+            try
             {
-                return BadRequest();
-            }
+                if (command == null || id != command.UserId)
+                {
+                    return BadRequest();
+                }
 
-            _updateUserHandler.Handle(command);
-            return NoContent();
+                _updateUserHandler.Handle(command);
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:UpdateUser").Wait();
+                return StatusCode(500, "An error occurred while updating the user.");
+            }
         }
 
         // DELETE: api/User/Delete/5
         [HttpDelete("Delete/{id}")]
         public IActionResult DeleteUser(int id)
         {
-            var command = new DeleteUserCommand { UserId = id };
-            _deleteUserHandler.Handle(command);
-            return NoContent();
+            try
+            {
+                var command = new DeleteUserCommand { UserId = id };
+                _deleteUserHandler.Handle(command);
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:DeleteUser").Wait();
+                return StatusCode(500, "An error occurred while deleting the user.");
+            }
         }
 
-        // GET: api/User/userstatistics
+        // GET: api/User/UserStatistics
         [HttpGet("UserStatistics")]
         public ActionResult<List<UserCreationData>> GetUserCreationStatistics([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
-            var query = new GetUserCreationStatisticsQuery
+            try
             {
-                StartDate = startDate ?? DateTime.MinValue,
-                EndDate = endDate ?? DateTime.MaxValue
-            };
+                var query = new GetUserCreationStatisticsQuery
+                {
+                    StartDate = startDate ?? DateTime.MinValue,
+                    EndDate = endDate ?? DateTime.MaxValue
+                };
 
-            var statistics = _getUserCreationStatisticsHandler.Handle(query);
-            return Ok(statistics);
+                var statistics = _getUserCreationStatisticsHandler.Handle(query);
+                return Ok(statistics);
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:GetUserCreationStatistics").Wait();
+                return StatusCode(500, "An error occurred while fetching user creation statistics.");
+            }
         }
     }
 }
