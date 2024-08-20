@@ -25,7 +25,7 @@ namespace APILogSystem.Controllers
         private readonly IGetAllUsersHandler _getAllUsersHandler;
         private readonly IGetUserHandler _getUserHandler;
         private readonly IGetUserCreationStatisticsHandler _getUserCreationStatisticsHandler;
-        private readonly IErrorLoggingService _errorLoggingService; // Tilføj ErrorLoggingService
+        private readonly IErrorLoggingService _errorLoggingService;
 
         public UserController(ICreateUserHandler createUserHandler,
                               IUpdateUserHandler updateUserHandler,
@@ -33,7 +33,7 @@ namespace APILogSystem.Controllers
                               IGetAllUsersHandler getAllUsersHandler,
                               IGetUserHandler getUserHandler,
                               IGetUserCreationStatisticsHandler getUserCreationStatisticsHandler,
-                              IErrorLoggingService errorLoggingService) // Initialiser ErrorLoggingService
+                              IErrorLoggingService errorLoggingService)
         {
             _createUserHandler = createUserHandler;
             _updateUserHandler = updateUserHandler;
@@ -41,7 +41,7 @@ namespace APILogSystem.Controllers
             _getAllUsersHandler = getAllUsersHandler;
             _getUserHandler = getUserHandler;
             _getUserCreationStatisticsHandler = getUserCreationStatisticsHandler;
-            _errorLoggingService = errorLoggingService; // Initialiser ErrorLoggingService
+            _errorLoggingService = errorLoggingService;
         }
 
         // GET: api/User/GetAll
@@ -50,12 +50,13 @@ namespace APILogSystem.Controllers
         {
             try
             {
-                var query = new GetAllUsersQuery(); // Customize query if needed
+                var query = new GetAllUsersQuery();
                 var users = _getAllUsersHandler.Handle(query);
                 return Ok(users);
             }
             catch (Exception ex)
             {
+                // Log fejl her, hvis den ikke allerede er logget
                 _errorLoggingService.LogErrorAsync(ex, "UserController:GetUsers").Wait();
                 return StatusCode(500, "An error occurred while fetching users.");
             }
@@ -75,13 +76,21 @@ namespace APILogSystem.Controllers
                 }
                 return Ok(user);
             }
+            catch (ArgumentException ex)
+            {
+                // Håndter valideringsfejl uden at logge igen
+                return BadRequest(new { Message = ex.Message });
+            }
             catch (Exception ex)
             {
+                // Log alle andre fejl
                 _errorLoggingService.LogErrorAsync(ex, "UserController:GetUser").Wait();
                 return StatusCode(500, "An error occurred while fetching the user.");
             }
         }
 
+
+        // POST: api/User/Create
         [HttpPost("Create")]
         public ActionResult CreateUser([FromBody] CreateUserCommand command)
         {
@@ -97,18 +106,16 @@ namespace APILogSystem.Controllers
             }
             catch (ArgumentException ex)
             {
-                _errorLoggingService.LogErrorAsync(ex, "UserController:CreateUser - ArgumentException").Wait();
+                // Valideringsfejl håndteres direkte uden ekstra logning
                 return BadRequest(new { Message = ex.Message });
             }
             catch (Exception ex)
             {
+                // Log alle andre fejl
                 _errorLoggingService.LogErrorAsync(ex, "UserController:CreateUser").Wait();
                 return StatusCode(500, "An error occurred while creating the user.");
             }
         }
-
-
-
 
         // PUT: api/User/Update/5
         [HttpPut("Update/{id}")]
@@ -124,8 +131,14 @@ namespace APILogSystem.Controllers
                 _updateUserHandler.Handle(command);
                 return NoContent();
             }
+            catch (ArgumentException ex)
+            {
+                // Valideringsfejl håndteres direkte uden ekstra logning
+                return BadRequest(new { Message = ex.Message });
+            }
             catch (Exception ex)
             {
+                // Log alle andre fejl
                 _errorLoggingService.LogErrorAsync(ex, "UserController:UpdateUser").Wait();
                 return StatusCode(500, "An error occurred while updating the user.");
             }
@@ -141,8 +154,14 @@ namespace APILogSystem.Controllers
                 _deleteUserHandler.Handle(command);
                 return NoContent();
             }
+            catch (ArgumentException ex)
+            {
+                // Valideringsfejl håndteres direkte uden ekstra logning
+                return BadRequest(new { Message = ex.Message });
+            }
             catch (Exception ex)
             {
+                // Log alle andre fejl
                 _errorLoggingService.LogErrorAsync(ex, "UserController:DeleteUser").Wait();
                 return StatusCode(500, "An error occurred while deleting the user.");
             }
@@ -163,8 +182,14 @@ namespace APILogSystem.Controllers
                 var statistics = _getUserCreationStatisticsHandler.Handle(query);
                 return Ok(statistics);
             }
+            catch (ArgumentException ex)
+            {
+                // Valideringsfejl håndteres direkte uden ekstra logning
+                return BadRequest(new { Message = ex.Message });
+            }
             catch (Exception ex)
             {
+                // Log alle andre fejl
                 _errorLoggingService.LogErrorAsync(ex, "UserController:GetUserCreationStatistics").Wait();
                 return StatusCode(500, "An error occurred while fetching user creation statistics.");
             }

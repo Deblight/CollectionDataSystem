@@ -31,9 +31,15 @@ namespace ApplicationLogSystem.Queries.Users.GetUser
 
                 return user;
             }
+            catch (ArgumentException ex)
+            {
+                // Log fejlen specifikt for argumentfejl og kast den videre
+                _errorLoggingService.LogErrorAsync(ex, "GetUserByIdQueryHandler").Wait();
+                throw;
+            }
             catch (Exception ex)
             {
-                // Log fejl og kast undtagelse
+                // Log andre fejl og kast dem videre
                 _errorLoggingService.LogErrorAsync(ex, "GetUserByIdQueryHandler").Wait();
                 throw;
             }

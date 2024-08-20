@@ -72,5 +72,6 @@ namespace ApplicationLogSystem.Services
 
             await _createLogHandler.HandleAsync(command);
         }
+
     }
 }
