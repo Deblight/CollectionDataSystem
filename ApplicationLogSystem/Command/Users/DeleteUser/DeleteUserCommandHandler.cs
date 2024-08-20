@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Threading.Tasks;
 using ApplicationLogSystem.Command.Users.Interface;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.Interface;
@@ -34,7 +33,7 @@ namespace ApplicationLogSystem.Command.Users.DeleteUser
             }
             catch (Exception ex)
             {
-                // Log fejl og kast undtagelse
+                // Log fejlen og kast den videre
                 _errorLoggingService.LogErrorAsync(ex, "DeleteUserCommandHandler").Wait();
                 throw;
             }

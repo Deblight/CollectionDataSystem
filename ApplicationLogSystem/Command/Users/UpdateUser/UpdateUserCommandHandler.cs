@@ -31,22 +31,28 @@ namespace ApplicationLogSystem.Command.Users.UpdateUser
                 // Valider PhoneNumber
                 if (command.PhoneNumber.Length != 8 || !command.PhoneNumber.All(char.IsDigit))
                 {
-                    throw new ArgumentException("Phone number must be 8 digits long");
+                    throw new ArgumentException("Phone number must be 8 digits long.");
                 }
 
-                var user = new User
+                var user = _userRepository.GetById(command.UserId);
+
+                // Kontrollér om brugeren eksisterer
+                if (user == null)
                 {
-                    UserId = command.UserId,
-                    Username = command.Username,
-                    Email = command.Email,
-                    PhoneNumber = command.PhoneNumber,
-                    Password = command.Password
-                };
+                    throw new ArgumentException($"User with ID {command.UserId} does not exist.");
+                }
+
+                // Opdater brugerdata
+                user.Username = command.Username;
+                user.Email = command.Email;
+                user.PhoneNumber = command.PhoneNumber;
+                user.Password = command.Password;
 
                 _userRepository.Update(user);
             }
             catch (Exception ex)
             {
+                // Log fejlen og kast den videre
                 _errorLoggingService.LogErrorAsync(ex, "UpdateUserCommandHandler").Wait();
                 throw;
             }

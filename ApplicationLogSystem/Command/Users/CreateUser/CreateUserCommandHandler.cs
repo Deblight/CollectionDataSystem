@@ -27,16 +27,10 @@ namespace ApplicationLogSystem.Command.Users.CreateUser
                     throw new ArgumentException("Username is required.");
                 }
 
-                // Tjek om email allerede er registreret
-                if (_userRepository.IsEmailRegistered(command.Email))
-                {
-                    throw new ArgumentException("Email is already registered.");
-                }
-
-                // Valider Email format og domæne (.dk eller .com)
+                // Valider Email format og domæne (.dk eller .com og @)
                 if (!Regex.IsMatch(command.Email, @"^[^@\s]+@[^@\s]+\.(dk|com)$"))
                 {
-                    throw new ArgumentException("Email must be a valid format and end with .dk or .com.");
+                    throw new ArgumentException("Email must be a valid format and end with .dk or .com. remember @!");
                 }
 
                 // Valider Password (skal indeholde både tal og bogstaver)
@@ -50,6 +44,12 @@ namespace ApplicationLogSystem.Command.Users.CreateUser
                 {
                     throw new ArgumentException("Phone number must be 8 digits long.");
                 }
+                if (_userRepository.IsEmailRegistered(command.Email))
+                {
+                    throw new ArgumentException("Email is already registered.");
+                }
+
+
 
                 var user = new User
                 {
