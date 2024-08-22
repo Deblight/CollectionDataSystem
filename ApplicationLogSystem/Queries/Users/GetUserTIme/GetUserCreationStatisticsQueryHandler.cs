@@ -12,9 +12,9 @@ namespace ApplicationLogSystem.Queries.Users.GetUserTIme
     public class GetUserCreationStatisticsQueryHandler : IGetUserCreationStatisticsHandler
     {
         private readonly IUserRepository _userRepository;
-        private readonly IErrorLoggingService _errorLoggingService;
+        private readonly IErrorandWarningLoggingService _errorLoggingService;
 
-        public GetUserCreationStatisticsQueryHandler(IUserRepository userRepository, IErrorLoggingService errorLoggingService)
+        public GetUserCreationStatisticsQueryHandler(IUserRepository userRepository, IErrorandWarningLoggingService errorLoggingService)
         {
             _userRepository = userRepository;
             _errorLoggingService = errorLoggingService;

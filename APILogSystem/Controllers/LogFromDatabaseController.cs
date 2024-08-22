@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using ApplicationLogSystem.IRepository;
 using DomainLogSystem.Models;
 using ApplicationLogSystem.Services.Interface;
+using ApplicationLogSystem.Services;
 
 namespace APILogSystem.Controllers
 {
@@ -12,9 +13,9 @@ namespace APILogSystem.Controllers
     public class LogFromDatabaseController : ControllerBase
     {
         private readonly ILogRepository _logRepository;
-        private readonly IErrorLoggingService _errorLoggingService;
+        private readonly IErrorandWarningLoggingService _errorLoggingService;
 
-        public LogFromDatabaseController(ILogRepository logRepository, IErrorLoggingService errorLoggingService)
+        public LogFromDatabaseController(ILogRepository logRepository, IErrorandWarningLoggingService errorLoggingService)
         {
             _logRepository = logRepository;
             _errorLoggingService = errorLoggingService;

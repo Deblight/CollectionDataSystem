@@ -12,6 +12,8 @@ using ApplicationLogSystem.Services.Interface;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using ApplicationLogSystem.Command.Users.Login;
+using ApplicationLogSystem.Command.Users.Logout;
 
 namespace APILogSystem.Controllers
 {
@@ -25,15 +27,20 @@ namespace APILogSystem.Controllers
         private readonly IGetAllUsersHandler _getAllUsersHandler;
         private readonly IGetUserHandler _getUserHandler;
         private readonly IGetUserCreationStatisticsHandler _getUserCreationStatisticsHandler;
-        private readonly IErrorLoggingService _errorLoggingService;
-
+        private readonly IErrorandWarningLoggingService _errorLoggingService;
+        private readonly ILoginHandler _loginHandler;
+        private readonly ILogoutHandler _logoutHandler;
         public UserController(ICreateUserHandler createUserHandler,
                               IUpdateUserHandler updateUserHandler,
                               IDeleteUserHandler deleteUserHandler,
                               IGetAllUsersHandler getAllUsersHandler,
                               IGetUserHandler getUserHandler,
                               IGetUserCreationStatisticsHandler getUserCreationStatisticsHandler,
-                              IErrorLoggingService errorLoggingService)
+                              IErrorandWarningLoggingService errorLoggingService, 
+                              ILoginHandler loginHandler,
+                              ILogoutHandler logoutHandler)
+                                
+
         {
             _createUserHandler = createUserHandler;
             _updateUserHandler = updateUserHandler;
@@ -42,6 +49,8 @@ namespace APILogSystem.Controllers
             _getUserHandler = getUserHandler;
             _getUserCreationStatisticsHandler = getUserCreationStatisticsHandler;
             _errorLoggingService = errorLoggingService;
+            _loginHandler = loginHandler;
+            _logoutHandler = logoutHandler;
         }
 
         // GET: api/User/GetAll
@@ -193,6 +202,55 @@ namespace APILogSystem.Controllers
                 _errorLoggingService.LogErrorAsync(ex, "UserController:GetUserCreationStatistics").Wait();
                 return StatusCode(500, "An error occurred while fetching user creation statistics.");
             }
+
+
         }
+        [HttpGet("TestException")]
+        public ActionResult TestExceptionHandling()
+        {
+            try
+            {
+                // Tving en fejl, der ikke er kortlagt i ExceptionToStatusCodeMap
+                throw new ArithmeticException("This is a test arithmetic exception");
+            }
+            catch (Exception ex)
+            {
+                // Brug den normale logning
+                _errorLoggingService.LogErrorAsync(ex, "UserController:TestExceptionHandling").Wait();
+                return StatusCode(500, "An error occurred while testing exception handling.");
+            }
+        }
+        [HttpPost("Login")]
+        public ActionResult<string> Login([FromBody] LoginCommand command)
+        {
+            try
+            {
+                var token = _loginHandler.Handle(command);
+                if (string.IsNullOrEmpty(token))
+                {
+                    return Unauthorized();
+                }
+                return Ok(token);
+            }
+            catch (Exception ex)
+            {
+                _errorLoggingService.LogErrorAsync(ex, "UserController:Login").Wait();
+                return StatusCode(500, "An error occurred while processing the login.");
+            }
+        }
+        [HttpPost("Logout")]
+        public IActionResult Logout([FromBody] LogoutCommand command)
+        {
+            try
+            {
+                _logoutHandler.Handle(command);
+                return Ok("User logged out successfully.");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while logging out: {ex.Message}");
+            }
+        }
+
     }
 }

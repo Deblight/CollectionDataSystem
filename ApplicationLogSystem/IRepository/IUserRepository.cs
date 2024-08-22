@@ -20,7 +20,7 @@ namespace ApplicationLogSystem.IRepository
         User GetById(int userId);
 
         void Update(User user);
-
+        User GetByEmail(string email);
         void Delete(int userId);
         IEnumerable<User> GetAll(GetAllUsersQuery query);
 
