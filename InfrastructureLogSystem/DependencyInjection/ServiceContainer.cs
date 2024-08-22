@@ -7,6 +7,7 @@ using InfrastructureLogSystem.Repository;
 using ApplicationLogSystem.Command.Users.CreateUser;
 using ApplicationLogSystem.Command.Users.UpdateUser;
 using ApplicationLogSystem.Command.Users.DeleteUser;
+using ApplicationLogSystem.Command.Users.Login; // Tilføj dette for at inkludere LoginCommand
 using ApplicationLogSystem.Queries.Users.GetAllUsers;
 using ApplicationLogSystem.Queries.Users.GetUser;
 using ApplicationLogSystem.Command.Users.Interface;
@@ -22,7 +23,7 @@ using InfrastructureLogSystem.SignalR;
 using ApplicationLogSystem.Services.Interface;
 using ApplicationLogSystem.Services;
 using System.Net.Http;
-
+using ApplicationLogSystem.Command.Users.Logout;
 
 namespace InfrastructureLogSystem.DependencyInjection
 {
@@ -38,6 +39,9 @@ namespace InfrastructureLogSystem.DependencyInjection
             // Registrer HttpClient for API-kald
             services.AddHttpClient<ILogRepository, LogRepository>();
 
+            // Registrer JwtSettings
+            services.Configure<JwtSettings>(configuration.GetSection("JwtSettings"));
+
             // Registrer repository
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<ILogRepository, LogRepository>();
@@ -46,14 +50,16 @@ namespace InfrastructureLogSystem.DependencyInjection
             services.AddScoped<ICreateUserHandler, CreateUserCommandHandler>();
             services.AddScoped<IUpdateUserHandler, UpdateUserCommandHandler>();
             services.AddScoped<IDeleteUserHandler, DeleteUserCommandHandler>();
-
+            services.AddScoped<ILoginHandler, LoginCommandHandler>();
+            services.AddScoped<ILogoutHandler, LogoutCommandHandler>();
             // Registrer query handlers
             services.AddScoped<IGetAllUsersHandler, GetAllUsersQueryHandler>();
             services.AddScoped<IGetUserHandler, GetUserByIdQueryHandler>();
             services.AddScoped<IGetUserCreationStatisticsHandler, GetUserCreationStatisticsQueryHandler>();
 
             services.AddScoped<ICreateLogHandler<CreateLogCommand, int>, CreateLogCommandHandler>();
-            services.AddScoped<IErrorLoggingService, ErrorLoggingService>();
+            services.AddScoped<IErrorandWarningLoggingService, ErrorandWarningLoggingService>();
+            services.AddScoped<IEventLoggingService, EventLoggingService>();
 
             // Registrer Log query handlers
             services.AddScoped<IGetAllLogsQueryHandler<IEnumerable<Log>>, GetAllLogsQueryHandler>();
@@ -64,4 +70,5 @@ namespace InfrastructureLogSystem.DependencyInjection
             services.AddScoped<INotificationService, SignalRNotificationService>();
         }
     }
+
 }

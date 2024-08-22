@@ -23,11 +23,14 @@ namespace DomainLogSystem.Models
         public string PhoneNumber { get; set; }
 
         [Required]
-        [MinLength(6, ErrorMessage = "Password must be at least 6 characters long")]
-        public string Password { get; set; }
+        public byte[] PasswordHash { get; set; } // Hash af adgangskoden
+
+        [Required]
+        public byte[] PasswordSalt { get; set; } // Salt, der bruges til at hashe adgangskoden
         public DateTime CreatedDate { get; set; }
 
         // Navigation property for the relationship with FocusEventNotification
         public ICollection<FocusEventNotification>? FocusEventNotifications { get; set; } = new List<FocusEventNotification>();
     }
+
 }

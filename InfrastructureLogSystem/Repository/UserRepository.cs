@@ -32,7 +32,8 @@ namespace InfrastructureLogSystem.Repository
                 existingUser.Username = user.Username;
                 existingUser.Email = user.Email;
                 existingUser.PhoneNumber = user.PhoneNumber;
-                existingUser.Password = user.Password;
+                existingUser.PasswordHash = user.PasswordHash; 
+                existingUser.PasswordSalt = user.PasswordSalt;
 
                 _dbContext.Users.Update(existingUser);
                 _dbContext.SaveChanges();
@@ -77,6 +78,10 @@ namespace InfrastructureLogSystem.Repository
         public bool IsEmailRegistered(string email)
         {
             return _dbContext.Users.Any(u => u.Email == email);
+        }
+        public User GetByEmail(string email)
+        {
+            return _dbContext.Users.FirstOrDefault(u => u.Email == email); // Henter brugeren baseret på e-mail
         }
     }
 

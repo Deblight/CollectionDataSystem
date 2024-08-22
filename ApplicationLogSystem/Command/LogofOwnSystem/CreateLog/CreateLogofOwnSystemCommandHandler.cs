@@ -28,7 +28,10 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.CreateLog
                     Description = command.Description,
                     CreatedDate = command.CreatedDate,
                     EventSource = command.EventSource,
-                    Type = command.Type
+                    Type = command.Type,
+                    Category = command.Category,
+                    StackTrace = command.StackTrace 
+
                 };
 
                 var result = await _logRepository.AddAsync(log);

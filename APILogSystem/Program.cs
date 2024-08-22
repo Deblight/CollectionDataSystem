@@ -1,6 +1,10 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using ApplicationLogSystem.Services.Interface;
 using InfrastructureLogSystem.DependencyInjection;
 using InfrastructureLogSystem.SignalR;
+using ApplicationLogSystem.Command.Users.Login; // For JwtSettings
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +25,30 @@ builder.Services.AddCors(options =>
 // Register infrastructure services via the ServiceContainer
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSignalR();
+
+// JWT Authentication setup
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var key = Encoding.ASCII.GetBytes(jwtSettings["SecretKey"]);
+
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtSettings["Issuer"],
+        ValidAudience = jwtSettings["Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(key)
+    };
+});
+
 var app = builder.Build();
 
 // Enable CORS policy
@@ -37,7 +65,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Enable Authentication and Authorization
+app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
 // Manual call to DoSomeDatabaseWorkAsync for testing with a string parameter

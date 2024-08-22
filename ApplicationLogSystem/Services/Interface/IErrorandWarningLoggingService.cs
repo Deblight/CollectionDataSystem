@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 namespace ApplicationLogSystem.Services.Interface
 {
  
-        public interface IErrorLoggingService
-        {
+        public interface IErrorandWarningLoggingService
+    {
             Task LogErrorAsync(Exception ex, string eventSource);
         }
     
