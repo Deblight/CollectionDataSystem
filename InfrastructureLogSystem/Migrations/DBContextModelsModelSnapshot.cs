@@ -103,9 +103,8 @@ namespace InfrastructureLogSystem.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LogId"));
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
@@ -114,9 +113,15 @@ namespace InfrastructureLogSystem.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("ErrorCode")
+                        .HasColumnType("int");
+
                     b.Property<string>("EventSource")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("ResponseTime")
+                        .HasColumnType("float");
 
                     b.Property<string>("StackTrace")
                         .IsRequired()
@@ -125,9 +130,6 @@ namespace InfrastructureLogSystem.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
 
                     b.HasKey("LogId");
 

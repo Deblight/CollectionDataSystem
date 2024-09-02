@@ -9,7 +9,7 @@ namespace ApplicationLogSystem.Services.Interface
  
         public interface IErrorandWarningLoggingService
     {
-            Task LogErrorAsync(Exception ex, string eventSource);
+            Task LogErrorAsync(Exception ex, string eventSource, double responseTime = 0);
         }
     
 }

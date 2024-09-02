@@ -8,6 +8,6 @@ namespace ApplicationLogSystem.Services.Interface
 {
     public interface IEventLoggingService
     {
-        Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, string category, string stackTrace = null);
+        Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, int category, string stackTrace = null, double responseTime = 0);
     }
 }

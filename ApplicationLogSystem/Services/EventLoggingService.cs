@@ -25,7 +25,7 @@ namespace ApplicationLogSystem.Services
             _createLogHandler = createLogHandler;
         }
 
-        public async Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, string category, string stackTrace = null)
+        public async Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, int category, string stackTrace = null, double responseTime = 0)
         {
             try
             {
@@ -36,9 +36,10 @@ namespace ApplicationLogSystem.Services
                     description: description,
                     createdDate: DateTime.UtcNow,
                     eventSource: eventSource,
-                    type: successCode,
-                    stackTrace: stackTrace ?? "", // Hvis stackTrace er null, brug en tom streng
-                    category: category
+                    errorCode: successCode,
+                    stackTrace: stackTrace ?? "Completed Event",
+                    category: category,
+                    responseTime: responseTime // Inkluder ResponseTime
                 );
 
                 await _createLogHandler.HandleAsync(command);

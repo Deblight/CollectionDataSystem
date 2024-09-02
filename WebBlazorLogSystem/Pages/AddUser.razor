@@ -1,5 +1,5 @@
 ﻿@page "/AddUser"
-
+@attribute [Authorize]
 @using WebBlazorLogSystem.Models
 @inject HttpClient Http
 
@@ -58,12 +58,7 @@
             message = $"Error: {ex.Message}";
         }
     }
-
-    // Klasse til at matche fejlbeskeden fra API'et
-    public class ErrorResponse
-    {
-        public string Message { get; set; }
-    }
+  
 
 
 }

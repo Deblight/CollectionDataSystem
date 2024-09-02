@@ -3,6 +3,7 @@ using ApplicationLogSystem.Command.Users.Interface;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.Interface;
 using DomainLogSystem.Models;
+using System.Diagnostics;
 
 namespace ApplicationLogSystem.Command.Users.DeleteUser
 {
@@ -21,6 +22,9 @@ namespace ApplicationLogSystem.Command.Users.DeleteUser
 
         public void Handle(DeleteUserCommand command)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 // Kontrollér om brugeren eksisterer
@@ -33,19 +37,26 @@ namespace ApplicationLogSystem.Command.Users.DeleteUser
                 // Slet brugeren hvis den findes
                 _userRepository.Delete(command.UserId);
 
-                // Log en succesfuld sletning som en begivenhed
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log en succesfuld sletning som en begivenhed med responstid
                 _eventLoggingService.LogEventAsync(
                     title: "User Deleted",
                     description: $"User {user.Username} was successfully deleted.",
                     eventSource: "DeleteUserCommandHandler",
                     successStatusKey: "OK", // Bruger statuskoden for en succesfuld sletning
-                    category: "Event"
+                    category: 1, // Event category
+                    responseTime: responseTime
                 ).Wait();
             }
             catch (Exception ex)
             {
+                stopwatch.Stop(); // Stop tidstagningen, hvis der opstår en fejl
+
                 // Log fejlen og kast den videre
-                _errorLoggingService.LogErrorAsync(ex, "DeleteUserCommandHandler").Wait();
+                _errorLoggingService.LogErrorAsync(ex, "DeleteUserCommandHandler", stopwatch.Elapsed.TotalMilliseconds).Wait();
                 throw;
             }
         }

@@ -3,6 +3,7 @@ using ApplicationLogSystem.IRepository;
 using DomainLogSystem.Models;
 using ApplicationLogSystem.Services.Interface; // For ErrorLoggingService og EventLoggingService
 using System;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
@@ -23,6 +24,9 @@ namespace ApplicationLogSystem.Command.Users.CreateUser
 
         public int Handle(CreateUserCommand command)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 // Tjek om brugernavnet er tomt
@@ -71,23 +75,32 @@ namespace ApplicationLogSystem.Command.Users.CreateUser
 
                 var userId = _userRepository.Create(user);
 
-                // Log en succesfuld brugeroprettelse som en begivenhed
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log en succesfuld brugeroprettelse som en begivenhed med responstid
                 _eventLoggingService.LogEventAsync(
                     title: "User Created",
                     description: $"User {command.Username} was successfully created.",
                     eventSource: "CreateUserCommandHandler",
                     successStatusKey: "Created", // Bruger statuskoden for succesfuld oprettelse
-                    category: "Event"
+                    category: 1, // Event category
+                    responseTime: responseTime
                 ).Wait();
 
                 return userId;
             }
             catch (Exception ex)
             {
-                _errorLoggingService.LogErrorAsync(ex, "CreateUserCommandHandler").Wait();
+                stopwatch.Stop(); // Stop tidstagningen, hvis der opstår en fejl
+
+                // Log fejlen med responstiden
+                _errorLoggingService.LogErrorAsync(ex, "CreateUserCommandHandler", stopwatch.Elapsed.TotalMilliseconds).Wait();
                 throw;
             }
         }
+
 
         private void CreatePasswordHash(string password, out byte[] passwordHash, out byte[] passwordSalt)
         {

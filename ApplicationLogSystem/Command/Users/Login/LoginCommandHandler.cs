@@ -6,8 +6,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using ApplicationLogSystem.Services.Interface;
-using Microsoft.Extensions.Options; // Tilføj dette for at bruge IOptions
+using Microsoft.Extensions.Options;
 using System;
+using System.Diagnostics; // For Stopwatch
 
 namespace ApplicationLogSystem.Command.Users.Login
 {
@@ -28,6 +29,9 @@ namespace ApplicationLogSystem.Command.Users.Login
 
         public string Handle(LoginCommand command)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 var user = _userRepository.GetByEmail(command.Email);
@@ -59,21 +63,29 @@ namespace ApplicationLogSystem.Command.Users.Login
 
                 var token = tokenHandler.CreateToken(tokenDescriptor);
 
-                // Log the successful login event
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log the successful login event with response time
                 _eventLoggingService.LogEventAsync(
                     title: "User Login",
                     description: $"User {user.Username} logged in successfully.",
                     eventSource: "LoginCommandHandler",
                     successStatusKey: "OK",
-                    category: "Event"
+                    category: 1, // Event category
+                    stackTrace: null,
+                    responseTime: responseTime
                 ).Wait();
 
                 return tokenHandler.WriteToken(token);
             }
             catch (Exception ex)
             {
+                stopwatch.Stop(); // Stop tidstagningen, hvis der opstår en fejl
+
                 // Log the exact error message and stack trace
-                _errorLoggingService.LogErrorAsync(ex, $"LoginCommandHandler: {ex.Message}").Wait();
+                _errorLoggingService.LogErrorAsync(ex, $"LoginCommandHandler: {ex.Message}", stopwatch.Elapsed.TotalMilliseconds).Wait();
                 throw new ApplicationException($"An error occurred while processing the login: {ex.Message}");
             }
         }

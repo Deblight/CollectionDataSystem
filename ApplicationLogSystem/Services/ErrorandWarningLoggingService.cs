@@ -54,12 +54,12 @@ namespace ApplicationLogSystem.Services
             _createLogHandler = createLogHandler;
         }
 
-        public async Task LogErrorAsync(Exception ex, string eventSource)
+        public async Task LogErrorAsync(Exception ex, string eventSource, double responseTime = 0)
         {
             // Get the HTTP status code from the dictionary or default to 0 for general exceptions
             int errorCode;
             string errorDescription;
-            string category;
+            int category;
 
             if (ExceptionToStatusCodeMap.TryGetValue(ex.GetType(), out var statusCode))
             {
@@ -69,7 +69,7 @@ namespace ApplicationLogSystem.Services
                 // Categorize as "Error" if it's a GET method error or a severe status
                 if (eventSource.Contains("Get") || statusCode >= HttpStatusCode.InternalServerError)
                 {
-                    category = "Error";
+                    category = 3; // Error
                 }
                 else
                 {
@@ -77,14 +77,14 @@ namespace ApplicationLogSystem.Services
                     category = statusCode == HttpStatusCode.BadRequest ||
                                statusCode == HttpStatusCode.RequestTimeout ||
                                statusCode == HttpStatusCode.NotFound
-                               ? "Warning" : "Error";
+                               ? 2 : 3; // Warning = 2, Error = 3
                 }
             }
             else
             {
                 errorCode = 0;
                 errorDescription = "Exception Error: " + ex.Message;
-                category = "Error"; // Default to "Error" if not explicitly categorized
+                category = 3; // Default to "Error" if not explicitly categorized
             }
 
             // Gather the full stack trace, including inner exceptions
@@ -94,15 +94,16 @@ namespace ApplicationLogSystem.Services
                 fullStackTrace += "\nInner Exception StackTrace: " + ex.InnerException.StackTrace;
             }
 
-            // Create the log command with the full stack trace
+            // Create the log command with the full stack trace and response time
             var command = new CreateLogCommand(
                 title: eventSource.Contains("User") ? "User Error" : "System Error",
                 description: errorDescription, // Use the custom error description
                 createdDate: DateTime.UtcNow,
                 eventSource: eventSource,
-                type: errorCode, // Use the HTTP status code or 0 for general exceptions
+                errorCode: errorCode, // Use the HTTP status code or 0 for general exceptions
                 stackTrace: fullStackTrace, // Log full stack trace including inner exceptions
-                category: category
+                category: category, // Using int for category (1 = Event, 2 = Warning, 3 = Error)
+                responseTime: responseTime // Include response time
             );
 
             await _createLogHandler.HandleAsync(command);

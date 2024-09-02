@@ -13,7 +13,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "APILogSystem", "APILogSyste
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WebBlazorLogSystem", "WebBlazorLogSystem\WebBlazorLogSystem.csproj", "{8969239A-524D-4EA4-A27B-75D1D9E8E3B7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Info", "Info\Info.csproj", "{A64BBBDE-832F-4C8F-B076-3094AFB891B1}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Info", "Info\Info.csproj", "{A64BBBDE-832F-4C8F-B076-3094AFB891B1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

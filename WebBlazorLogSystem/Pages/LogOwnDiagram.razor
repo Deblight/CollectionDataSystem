@@ -1,0 +1,208 @@
+﻿@page "/logstatistics"
+@attribute [Authorize]
+
+@using WebBlazorLogSystem.Models
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.AspNetCore.SignalR.Client
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<h3>Log Statistics</h3>
+<link href="css/UserCss/UserStatistik.css" rel="stylesheet" />
+
+<div>
+    <label>Start Date:</label>
+    <input type="date" @bind="filter.StartDate" class="form-control" />
+</div>
+<div>
+    <label>End Date:</label>
+    <input type="date" @bind="filter.EndDate" class="form-control" />
+</div>
+<div>
+    <label>Category:</label>
+    <select @bind="filter.Category" class="form-select">
+        <option value="">All</option>
+        <option value="1">Category 1 (Green)</option>
+        <option value="2">Category 2 (Yellow)</option>
+        <option value="3">Category 3 (Red)</option>
+    </select>
+</div>
+<button @onclick="LoadLogStatistics" class="btn btn-primary mt-2">Load Statistics</button>
+
+@if (logData == null)
+{
+    <p>Loading...</p>
+}
+else if (logData.Count == 0)
+{
+    <p>No log data available.</p>
+}
+else
+{
+    <div class="bar-chart">
+        <div class="y-axis">
+            @for (int i = maxLogCount; i >= 0; i -= 10)
+            {
+                <div class="y-label">@i</div>
+            }
+        </div>
+        <div class="bars">
+            @foreach (var data in logDataGroupedByDate)
+            {
+                <div class="stacked-bar">
+                    @foreach (var categoryData in data.Categories)
+                    {
+                        <div class="bar" style="height: @(categoryData.Count * 10)px; background-color: @GetBarColor(categoryData.Category);">
+                            <div class="tooltip">@categoryData.Count: @GetCategoryName(categoryData.Category)</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="x-axis">
+        @foreach (var data in logDataGroupedByDate)
+        {
+            <div class="x-label">@data.Date.ToString("dd-MM")</div>
+        }
+    </div>
+}
+
+@code {
+    private LogFilter filter;
+    private List<LogData> logData;
+    private List<LogDataGrouped> logDataGroupedByDate;
+    private int maxLogCount;
+    private HubConnection hubConnection;
+
+    protected override async Task OnInitializedAsync()
+    {
+        filter = new LogFilter
+            {
+                EndDate = DateTime.Now,
+                StartDate = DateTime.Now.AddDays(-7),
+                Category = ""
+            };
+
+        if (filter.EndDate.Date == DateTime.Now.Date)
+        {
+            hubConnection = new HubConnectionBuilder()
+                .WithUrl(Navigation.ToAbsoluteUri("https://localhost:7173/loghub"))
+                .Build();
+
+            hubConnection.On<LogModel>("ReceiveLogUpdate", async (log) =>
+            {
+                Console.WriteLine($"Received log update: {log.LogId}, Category: {log.Category}, CreatedDate: {log.CreatedDate}");
+                await LoadLogStatistics();
+            });
+
+            await hubConnection.StartAsync();
+        }
+
+        await LoadLogStatistics();
+    }
+
+    private async Task LoadLogStatistics()
+    {
+        try
+        {
+            var queryParams = new Dictionary<string, string>
+            {
+                { "StartDate", filter.StartDate.ToString("yyyy-MM-dd") },
+                { "EndDate", filter.EndDate.ToString("yyyy-MM-dd") }
+            };
+
+            var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/LogFromDatabase", queryParams);
+            var logs = await Http.GetFromJsonAsync<List<LogModel>>(uri);
+
+            if (logs != null && logs.Any())
+            {
+                var filteredLogs = logs
+                    .Where(log => log.CreatedDate.Date >= filter.StartDate.Date && log.CreatedDate.Date <= filter.EndDate.Date)
+                    .Where(log => string.IsNullOrEmpty(filter.Category) || log.Category.ToString() == filter.Category)
+                    .ToList();
+
+                logData = filteredLogs
+                    .GroupBy(log => new { log.CreatedDate.Date, log.Category })
+                    .Select(group => new LogData
+                        {
+                            Date = group.Key.Date,
+                            Category = group.Key.Category,
+                            Count = group.Count()
+                        }).ToList();
+
+                logDataGroupedByDate = logData
+                    .GroupBy(l => l.Date)
+                    .Select(g => new LogDataGrouped
+                        {
+                            Date = g.Key,
+                            Categories = g.ToList()
+                        })
+                    .ToList();
+
+                maxLogCount = logDataGroupedByDate.Max(l => l.Categories.Sum(c => c.Count));
+
+                StateHasChanged();
+            }
+            else
+            {
+                logDataGroupedByDate = new List<LogDataGrouped>();
+                Console.WriteLine("No log data fetched or error occurred.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching log data: {ex.Message}");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (hubConnection is not null)
+        {
+            await hubConnection.DisposeAsync();
+        }
+    }
+
+    private string GetBarColor(int category)
+    {
+        return category switch
+        {
+            1 => "green",
+            2 => "yellow",
+            3 => "red",
+            _ => "blue"
+        };
+    }
+
+    private string GetCategoryName(int category)
+    {
+        return category switch
+        {
+            1 => "Events",
+            2 => "Warnings",
+            3 => "Errors",
+            _ => "Unknown"
+        };
+    }
+
+    private class LogFilter
+    {
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string Category { get; set; }
+    }
+
+    private class LogData
+    {
+        public DateTime Date { get; set; }
+        public int Category { get; set; }
+        public int Count { get; set; }
+    }
+
+    private class LogDataGrouped
+    {
+        public DateTime Date { get; set; }
+        public List<LogData> Categories { get; set; }
+    }
+}

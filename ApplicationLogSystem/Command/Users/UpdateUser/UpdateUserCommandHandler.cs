@@ -5,6 +5,7 @@ using ApplicationLogSystem.Services.Interface;
 using System;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
+using System.Diagnostics;
 
 namespace ApplicationLogSystem.Command.Users.UpdateUser
 {
@@ -23,6 +24,9 @@ namespace ApplicationLogSystem.Command.Users.UpdateUser
 
         public void Handle(UpdateUserCommand command)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 // Valider Email
@@ -61,19 +65,27 @@ namespace ApplicationLogSystem.Command.Users.UpdateUser
 
                 _userRepository.Update(user);
 
-                // Log opdateringen som en event
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log opdateringen som en event med responstid
                 _eventLoggingService.LogEventAsync(
                     title: "User Updated",
                     description: $"User {user.Username} was successfully updated.",
                     eventSource: "UpdateUserCommandHandler",
                     successStatusKey: "OK", // Bruger statuskoden for en succesfuld opdatering
-                    category: "Event"
+                    category: 1, // Event category
+                    stackTrace: null,
+                    responseTime: responseTime
                 ).Wait();
             }
             catch (Exception ex)
             {
+                stopwatch.Stop(); // Stop tidstagningen, hvis der opstår en fejl
+
                 // Log fejlen og kast den videre
-                _errorLoggingService.LogErrorAsync(ex, "UpdateUserCommandHandler").Wait();
+                _errorLoggingService.LogErrorAsync(ex, "UpdateUserCommandHandler", stopwatch.Elapsed.TotalMilliseconds).Wait();
                 throw;
             }
         }

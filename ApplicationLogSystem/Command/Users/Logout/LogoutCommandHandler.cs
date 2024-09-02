@@ -2,6 +2,7 @@
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.Interface;
 using System;
+using System.Diagnostics; // For Stopwatch
 
 namespace ApplicationLogSystem.Command.Users.Logout
 {
@@ -18,6 +19,9 @@ namespace ApplicationLogSystem.Command.Users.Logout
 
         public void Handle(LogoutCommand command)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 var user = _userRepository.GetById(command.UserId);
@@ -26,19 +30,28 @@ namespace ApplicationLogSystem.Command.Users.Logout
                     throw new ArgumentException($"User with ID {command.UserId} does not exist.");
                 }
 
-                // Log the successful logout event
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log the successful logout event with response time
                 _eventLoggingService.LogEventAsync(
                     title: "User Logout",
                     description: $"User {user.Username} logged out successfully.",
                     eventSource: "LogoutCommandHandler",
                     successStatusKey: "OK",
-                    category: "Event"
+                    category: 1, // Event category
+                    stackTrace: null,
+                    responseTime: responseTime
                 ).Wait();
 
                 // Additional logic for logout (e.g., token revocation) can be placed here
             }
             catch (Exception ex)
             {
+                // Stop tidstagningen i tilfælde af en fejl
+                stopwatch.Stop();
+
                 // Log the error if needed
                 Console.WriteLine($"An error occurred while processing the logout: {ex.Message}");
                 throw;

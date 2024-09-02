@@ -30,7 +30,7 @@ namespace ApplicationLogSystem.Services
                     title: "Somedata Was Created",
                     description: "Successfully fetched logs from the API.",
                     eventSource: "SomeDatabaseService",
-                    category: "Event",
+                    category: 1,
                     successStatusKey: "OK" // Eller en anden passende statuskode fra SuccessStatusCodeMap
                 );
             }

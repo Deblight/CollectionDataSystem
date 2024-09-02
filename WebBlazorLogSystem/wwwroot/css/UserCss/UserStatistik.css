@@ -1,5 +1,4 @@
-﻿
-.bar-chart {
+﻿.bar-chart {
     display: flex;
     align-items: flex-end;
     height: fit-content;
@@ -41,22 +40,41 @@
 }
 
 .bar {
-    width: 40px; /* Adjust width of bars */
+    width: 40px;
     background-color: #4CAF50;
-    margin-right: 15px; /* Match the spacing of the x-labels */
+    margin-right: 15px;
     position: relative;
     text-align: center;
     color: black;
     font-weight: bold;
     border-radius: 5px 5px 0 0;
     box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+    cursor: pointer; /* Indikerer at baren er interaktiv */
 }
 
-    .bar span {
-        position: relative;
-        bottom: 7px;
-        right: 25px;
+    .bar .tooltip {
+        visibility: hidden;
+        position: absolute;
+        bottom: 100%; /* Placer tooltippen over baren */
+        left: 50%;
+        transform: translateX(-50%);
+        margin-bottom: 5px; /* Lidt plads mellem bar og tooltip */
+        background-color: black;
+        color: white;
+        text-align: center;
+        padding: 5px;
+        border-radius: 5px;
         font-size: 12px;
+        white-space: nowrap;
+        z-index: 1;
+    }
+
+    .bar:hover .tooltip {
+        visibility: visible;
+    }
+
+    .bar:hover {
+        opacity: 0.8; /* Let fade effekt ved hover */
     }
 
 .x-axis {
@@ -73,5 +91,3 @@
     color: black;
     margin-right: 15px; /* Match the spacing of the bars */
 }
-
-

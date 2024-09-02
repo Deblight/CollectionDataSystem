@@ -24,6 +24,7 @@ using ApplicationLogSystem.Services.Interface;
 using ApplicationLogSystem.Services;
 using System.Net.Http;
 using ApplicationLogSystem.Command.Users.Logout;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace InfrastructureLogSystem.DependencyInjection
 {
@@ -68,6 +69,9 @@ namespace InfrastructureLogSystem.DependencyInjection
 
             // SignalR
             services.AddScoped<INotificationService, SignalRNotificationService>();
+
+
+
         }
     }
 
