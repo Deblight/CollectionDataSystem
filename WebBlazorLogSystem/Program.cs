@@ -5,7 +5,9 @@ using ApplicationLogSystem.Services;
 using ApplicationLogSystem.Services.Interface;
 using Microsoft.AspNetCore.Components.Authorization;
 using WebBlazorLogSystem.Service;
-
+using Microsoft.AspNetCore.SignalR.Client;
+using WebBlazorLogSystem.Service.Diagrams.LogsofSystem;
+using WebBlazorLogSystem.Service.ServiceInterface;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -20,10 +22,18 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStateProvider>();
 builder.Services.AddScoped<ICustomAuthenticationStateProvider, CustomAuthenticationStateProvider>();
 
-// Add Bootstrap
-builder.Services.AddBlazorBootstrap();
+// Service Builder
+builder.Services.AddScoped<ILogService, LogService>();
+builder.Services.AddScoped<ISignalRService, SignalRService>();
+
+
+// Add BootstrapBlazor
+builder.Services.AddBootstrapBlazor();
 
 // Add Authorization
 builder.Services.AddAuthorizationCore();
+
+// Add SignalR
+
 
 await builder.Build().RunAsync();

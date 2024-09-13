@@ -14,14 +14,16 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // Add CORS policy
+// CORS policy in Program.cs or Startup.cs
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient",
-        builder => builder.WithOrigins("https://localhost:7259")
+        builder => builder.WithOrigins("https://localhost:7259")  // Ensure Blazor URL matches here
                           .AllowAnyMethod()
                           .AllowAnyHeader()
                           .AllowCredentials()); // Important for SignalR
 });
+
 
 
 // Register infrastructure services via the ServiceContainer

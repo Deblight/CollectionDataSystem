@@ -1,222 +1,116 @@
 ﻿@page "/logstatistics"
 @attribute [Authorize]
 @using WebBlazorLogSystem.Models
-@using Microsoft.AspNetCore.WebUtilities
-@using Microsoft.AspNetCore.SignalR.Client
-@inject HttpClient Http
+@inject WebBlazorLogSystem.Service.ServiceInterface.ILogService LogService
+@inject WebBlazorLogSystem.Service.ServiceInterface.ISignalRService SignalRService
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
+<h3>Log Statistics - Add Multiple Charts</h3>
+<link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
 
-<h3>Log Statistics</h3>
-<link href="css/UserCss/Statistisk.css" rel="stylesheet" />
-
-<div>
-    <label>Start Date:</label>
-    <input type="date" @bind="filter.StartDate" class="form-control" />
-</div>
-<div>
-    <label>End Date:</label>
-    <input type="date" @bind="filter.EndDate" class="form-control" />
-</div>
-<div>
-    <label>Category:</label>
-    <select @bind="filter.Category" class="form-select">
-        <option value="">All</option>
-        <option value="1">Category 1 (Green)</option>
-        <option value="2">Category 2 (Yellow)</option>
-        <option value="3">Category 3 (Red)</option>
-    </select>
-</div>
-<div class="mt-3">
-    <button @onclick="AddGraph" class="btn btn-secondary">Add Graph</button>
-
-    <select @bind="selectedGraphIndex" class="form-select d-inline-block w-auto ml-2">
-        @for (int i = 0; i < graphs.Count; i++)
-        {
-            <option value="@i">Graph @((i + 1).ToString())</option>
-        }
-    </select>
-
-    <button @onclick="LoadSelectedGraph" class="btn btn-primary ml-2">Update Selected Graph</button>
-    <button @onclick="RemoveSelectedGraph" class="btn btn-danger ml-2" disabled="@(!CanRemoveGraph())">Remove Selected Graph</button>
+<script src="OwnJS/CombinedChart.js"></script>
+<div class="col-md-6">
+    <button class="btn btn-primary" @onclick="AddLineChart">Add Line Chart</button>
+    <button class="btn btn-primary" @onclick="AddPillarChart">Add Bar Chart</button>
+    <button class="btn btn-primary" @onclick="AddPieChart">Add Pie Chart</button>
 </div>
 
-@if (graphs.Count == 0)
-{
-    <p>No graphs to display. Please add a graph.</p>
-}
-else
-{
-    @foreach (var graph in graphs)
+<!-- Chart grid layout -->
+<div class="chart-grid">
+    @foreach (var chart in charts)
     {
-        <div class="bar-chart-container mt-4">
-            <h5 class="graph-title">@graph.Title</h5>
-            <div class="chart-wrapper">
-                <div class="y-axis">
-                    @for (int i = RoundUpToNearest(graph.MaxLogCount, 50); i >= 0; i -= 10)
-                    {
-                        <div class="y-label">@i</div>
-                    }
-                </div>
-                <div class="bars-and-xaxis">
-                    <!-- Usynligt element til at udfylde hjørnet -->
-                    <div class="invisible-corner"></div>
-                    <div class="bars">
-                        @foreach (var data in graph.LogDataGroupedByDate)
-                        {
-                            <div class="bar" style="height: @(data.Categories.Sum(c => c.Count) * 100 / RoundUpToNearest(graph.MaxLogCount, 50))%; background-color: @GetBarColor(data.Categories.First().Category);">
-                                <span>@data.Categories.Sum(c => c.Count)</span>
-                            </div>
-                        }
-                    </div>
-                    <div class="x-axis">
-                        @foreach (var data in graph.LogDataGroupedByDate)
-                        {
-                            <div class="x-label">@data.Date.ToString("dd-MM")</div>
-                        }
-                    </div>
-                </div>
+        <div class="chart-container">
+            <h4>@chart.Title</h4>
+            <div>
+                <label>Select Mode:</label>
+                <select @onchange="@(async (e) => await OnModeChange(chart, e))" class="form-control" style="width: 50%;">
+                    <option value="Custom">Custom</option>
+                    <option value="Semi">Semi</option>
+                    <option value="Live">Live</option>
+                </select>
             </div>
+
+            <!-- Chart specific filters for custom mode -->
+            @if (chart.Mode == "Custom")
+            {
+                <div>
+                    <label>Start Date:</label>
+                    <input type="date" @bind="chart.Filter.StartDate" class="form-control" style="width: 50%;" />
+                    <label>End Date:</label>
+                    <input type="date" @bind="chart.Filter.EndDate" class="form-control" style="width: 50%;" />
+                    <button class="btn btn-success" @onclick="@(async () => await UpdateCustomChart(chart))" style="margin-top: 10px;">Update Chart</button>
+                    <button class="btn btn-danger" @onclick="() => DeleteChart(chart)" style="margin-top: 10px;">Delete Chart</button>
+
+                </div>
+            }
+
+            <canvas id="@chart.ChartId" width="400" height="300"></canvas>
+
+            @if (chart.ChartType == "pie")
+            {
+                <!-- Box to show percentages for the pie chart -->
+                <div id="pie-percentage-box-@chart.ChartId" class="percentage-box" style="margin-top: 10px;">
+                    <!-- Percentages will be updated here via JavaScript -->
+                </div>
+            }
+
+            <!-- Delete chart button -->
         </div>
-
-
     }
-}
-
+</div>
 
 
 @code {
-    private LogFilter filter;
-    private List<Graph> graphs = new();
-    private int selectedGraphIndex = 0;
-    private HubConnection hubConnection;
+    private List<ChartModel> charts = new List<ChartModel>();
+    private int chartCounter = 0;
+    private List<LogModel> logs = new List<LogModel>();
+    private Dictionary<string, Timer> semiModeTimers = new Dictionary<string, Timer>();
 
-    protected override async Task OnInitializedAsync()
+    // Add chart methods
+    private void AddLineChart()
     {
-        filter = new LogFilter
-            {
-                EndDate = DateTime.Now,
-                StartDate = DateTime.Now.AddDays(-7),
-                Category = ""
-            };
+        AddChart("Line Chart", "line", "LineChartCanvas" + chartCounter);
+    }
 
-        if (filter.EndDate.Date == DateTime.Now.Date)
-        {
-            hubConnection = new HubConnectionBuilder()
-                .WithUrl(Navigation.ToAbsoluteUri("https://localhost:7173/loghub"))
-                .Build();
+    private void AddPillarChart()
+    {
+        AddChart("Bar Chart", "bar", "PillarChartCanvas" + chartCounter);
+    }
 
-            hubConnection.On<LogModel>("ReceiveLogUpdate", async (log) =>
+    private void AddPieChart()
+    {
+        AddChart("Pie Chart", "pie", "PieChartCanvas" + chartCounter);
+    }
+
+    private void AddChart(string title, string type, string chartId)
+    {
+        charts.Add(new ChartModel
             {
-                Console.WriteLine($"Received log update: {log.LogId}, Category: {log.Category}, CreatedDate: {log.CreatedDate}");
-                await LoadSelectedGraph();
+                Title = title,
+                ChartType = type,
+                ChartId = chartId,
+                Filter = new LogFilter { StartDate = DateTime.Now.AddDays(-7), EndDate = DateTime.Now },
+                Mode = "Custom"
             });
-
-            await hubConnection.StartAsync();
-        }
+        chartCounter++;
+        InvokeAsync(() => InitializeChart(charts.Last()));
     }
 
-    private async Task AddGraph()
+    private async Task InitializeChart(ChartModel chart)
     {
-        if (string.IsNullOrEmpty(filter.Category))
-        {
-            // Håndterer "All" som en enkelt graf med alle kategorier stablet på hinanden.
-            var allGraph = new Graph
-                {
-                    Title = $"Graph {graphs.Count + 1} - All Categories",
-                    LogDataGroupedByDate = new List<LogDataGrouped>(),
-                    MaxLogCount = 0,
-                    Filter = new LogFilter
-                    {
-                        StartDate = filter.StartDate,
-                        EndDate = filter.EndDate,
-                        Category = "" // Tom kategori indikerer "All"
-                    }
-                };
-
-            graphs.Add(allGraph);
-            selectedGraphIndex = graphs.Count - 1; // Select the new graph
-            await LoadLogStatistics(allGraph, isAll: true);
-        }
-        else
-        {
-            // Hvis en specifik kategori er valgt, tilføjes en enkelt graf.
-            var newGraph = new Graph
-                {
-                    Title = $"Graph {graphs.Count + 1} - {GetCategoryName(int.Parse(filter.Category))}",
-                    LogDataGroupedByDate = new List<LogDataGrouped>(),
-                    MaxLogCount = 0,
-                    Filter = new LogFilter
-                    {
-                        StartDate = filter.StartDate,
-                        EndDate = filter.EndDate,
-                        Category = filter.Category
-                    }
-                };
-
-            graphs.Add(newGraph);
-            selectedGraphIndex = graphs.Count - 1; // Select the new graph
-            await LoadLogStatistics(newGraph);
-        }
+        await LoadLogStatistics(chart);
     }
 
-
-    private async Task LoadSelectedGraph()
-    {
-        if (selectedGraphIndex >= 0 && selectedGraphIndex < graphs.Count)
-        {
-            await LoadLogStatistics(graphs[selectedGraphIndex]);
-        }
-    }
-
-    private async Task LoadLogStatistics(Graph graph, bool isAll = false)
+    private async Task LoadLogStatistics(ChartModel chart)
     {
         try
         {
-            var queryParams = new Dictionary<string, string>
+            chart.Logs = await LogService.GetLogStatistics(chart.Filter.StartDate, chart.Filter.EndDate);
+
+            if (chart.Logs != null && chart.Logs.Any())
             {
-                { "StartDate", graph.Filter.StartDate.ToString("yyyy-MM-dd") },
-                { "EndDate", graph.Filter.EndDate.ToString("yyyy-MM-dd") }
-            };
-
-            var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/LogFromDatabase", queryParams);
-            var logs = await Http.GetFromJsonAsync<List<LogModel>>(uri);
-
-            if (logs != null && logs.Any())
-            {
-                var filteredLogs = logs
-                    .Where(log => log.CreatedDate.Date >= graph.Filter.StartDate.Date && log.CreatedDate.Date <= graph.Filter.EndDate.Date)
-                    .ToList();
-
-                if (!string.IsNullOrEmpty(graph.Filter.Category))
-                {
-                    // Filtrer på en specifik kategori hvis den er valgt
-                    filteredLogs = filteredLogs.Where(log => log.Category.ToString() == graph.Filter.Category).ToList();
-                }
-
-                var logData = filteredLogs
-                    .GroupBy(log => new { log.CreatedDate.Date, log.Category })
-                    .Select(group => new LogData
-                        {
-                            Date = group.Key.Date,
-                            Category = group.Key.Category,
-                            Count = group.Count()
-                        }).ToList();
-
-                graph.LogDataGroupedByDate = logData
-                    .GroupBy(l => l.Date)
-                    .Select(g => new LogDataGrouped
-                        {
-                            Date = g.Key,
-                            Categories = g.ToList()
-                        })
-                    .ToList();
-
-                graph.MaxLogCount = graph.LogDataGroupedByDate.Max(l => l.Categories.Sum(c => c.Count));
-            }
-            else
-            {
-                graph.LogDataGroupedByDate = new List<LogDataGrouped>();
+                await RenderChart(chart);
             }
         }
         catch (Exception ex)
@@ -225,81 +119,219 @@ else
         }
     }
 
-    private void RemoveSelectedGraph()
+    private async Task RenderChart(ChartModel chart)
     {
-        if (graphs.Count > 0 && selectedGraphIndex >= 0 && selectedGraphIndex < graphs.Count)
+        if (chart.ChartType == "pie")
         {
-            graphs.RemoveAt(selectedGraphIndex);
-            selectedGraphIndex = Math.Max(0, selectedGraphIndex - 1);
+            var totalEvents = chart.Logs.Count(log => log.Category == 1);
+            var totalWarnings = chart.Logs.Count(log => log.Category == 2);
+            var totalErrors = chart.Logs.Count(log => log.Category == 3);
+
+            var totalLogs = totalEvents + totalWarnings + totalErrors;
+
+            var eventPercentage = totalLogs > 0 ? (totalEvents * 100 / totalLogs) : 0;
+            var warningPercentage = totalLogs > 0 ? (totalWarnings * 100 / totalLogs) : 0;
+            var errorPercentage = totalLogs > 0 ? (totalErrors * 100 / totalLogs) : 0;
+
+            var labels = new string[] { "Events", "Warnings", "Errors" };
+            var data = new int[] { totalEvents, totalWarnings, totalErrors };
+
+            await JS.InvokeVoidAsync("createPieChart", chart.ChartId, labels, data);
+            await JS.InvokeVoidAsync("updatePiePercentageBox", chart.ChartId, eventPercentage, warningPercentage, errorPercentage); // Update the percentage box
+        }
+        else
+        {
+            var dateRange = (chart.Filter.EndDate - chart.Filter.StartDate).TotalDays;
+            var groupedLogs = GroupLogsByTime(chart.Logs, dateRange, chart.Mode);
+
+            var labels = groupedLogs.Select(log => log.Key).ToArray();
+            var eventData = groupedLogs.Select(log => log.EventCount).ToArray();
+            var warningData = groupedLogs.Select(log => log.WarningCount).ToArray();
+            var errorData = groupedLogs.Select(log => log.ErrorCount).ToArray();
+
+            await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, labels, eventData, warningData, errorData);
         }
     }
 
-    private bool CanRemoveGraph()
+    private async Task UpdateCustomChart(ChartModel chart)
     {
-        return graphs.Count > 0;
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+        await LoadLogStatistics(chart);
+    }
+
+    private void DeleteChart(ChartModel chart)
+    {
+        JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        if (semiModeTimers.ContainsKey(chart.ChartId))
+        {
+            semiModeTimers[chart.ChartId]?.Dispose();
+            semiModeTimers.Remove(chart.ChartId);
+        }
+
+        charts.Remove(chart);
+    }
+
+    private async Task OnModeChange(ChartModel chart, ChangeEventArgs e)
+    {
+        chart.Mode = e.Value.ToString();
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        if (chart.Mode == "Live")
+        {
+            if (semiModeTimers.ContainsKey(chart.ChartId))
+            {
+                semiModeTimers[chart.ChartId]?.Dispose();
+                semiModeTimers.Remove(chart.ChartId);
+            }
+
+            chart.Filter.StartDate = DateTime.Now;
+            chart.Filter.EndDate = DateTime.Now.AddDays(1);
+            logs.Clear();
+
+            var emptyLabels = new string[] { };
+            var emptyData = new int[] { };
+            await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, emptyLabels, emptyData, emptyData, emptyData);
+        }
+        else if (chart.Mode == "Semi")
+        {
+            StartSemiMode(chart);
+        }
+        else if (chart.Mode == "Custom")
+        {
+            chart.Filter.StartDate = DateTime.Now.AddDays(-7).Date;
+            chart.Filter.EndDate = DateTime.Now;
+            await LoadLogStatistics(chart);
+        }
+    }
+
+    private void StartSemiMode(ChartModel chart)
+    {
+        if (semiModeTimers.ContainsKey(chart.ChartId))
+        {
+            semiModeTimers[chart.ChartId]?.Dispose();
+        }
+
+        chart.Filter.StartDate = DateTime.Now.AddMinutes(-5);
+        chart.Filter.EndDate = DateTime.Now;
+
+        LoadSemiModeData(chart).ContinueWith(async _ =>
+        {
+            var timer = new Timer(async _ =>
+            {
+                chart.Filter.StartDate = DateTime.Now.AddMinutes(-5);
+                chart.Filter.EndDate = DateTime.Now;
+
+                await LoadSemiModeData(chart);
+            }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+
+            semiModeTimers[chart.ChartId] = timer;
+        });
+    }
+
+    private async Task LoadSemiModeData(ChartModel chart)
+    {
+        await LoadLogStatistics(chart);
+
+        if (chart.Mode == "Semi")
+        {
+            var dateRange = (chart.Filter.EndDate - chart.Filter.StartDate).TotalDays;
+            var groupedLogs = GroupLogsByTime(chart.Logs, dateRange, "Semi");
+
+            // Hent de nuværende labels fra grafen
+            var existingLabels = await JS.InvokeAsync<string[]>("getChartLabels", chart.ChartId);
+
+            var newLabels = groupedLogs.Select(log => log.Key).ToArray();
+            var eventData = groupedLogs.Select(log => log.EventCount).ToArray();
+            var warningData = groupedLogs.Select(log => log.WarningCount).ToArray();
+            var errorData = groupedLogs.Select(log => log.ErrorCount).ToArray();
+
+            // Filtrer nye labels, der allerede findes i grafen
+            var filteredLabels = newLabels.Where(label => !existingLabels.Contains(label)).ToArray();
+            var filteredEventData = eventData.Skip(existingLabels.Length).ToArray();
+            var filteredWarningData = warningData.Skip(existingLabels.Length).ToArray();
+            var filteredErrorData = errorData.Skip(existingLabels.Length).ToArray();
+
+            // Opdater grafen med nye labels og data
+            await JS.InvokeVoidAsync("updateChart", chart.ChartId, filteredLabels, filteredEventData, filteredWarningData, filteredErrorData);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SignalRService.InitializeSignalRConnection();
+        SignalRService.OnReceiveLogUpdate(log =>
+        {
+            logs.Add(log);
+
+            foreach (var chart in charts.Where(c => c.Mode == "Live"))
+            {
+                if (chart.ChartType == "pie")
+                {
+                    var totalEvents = logs.Count(l => l.Category == 1);
+                    var totalWarnings = logs.Count(l => l.Category == 2);
+                    var totalErrors = logs.Count(l => l.Category == 3);
+
+                    var totalLogs = totalEvents + totalWarnings + totalErrors;
+
+                    InvokeAsync(() => JS.InvokeVoidAsync("updatePieChart", chart.ChartId, totalEvents, totalWarnings, totalErrors));
+                }
+                else
+                {
+                    var newLabel = log.CreatedDate.ToString("HH:mm:ss");
+                    var eventCount = logs.Count(l => l.Category == 1);
+                    var warningCount = logs.Count(l => l.Category == 2);
+                    var errorCount = logs.Count(l => l.Category == 3);
+
+                    InvokeAsync(() => JS.InvokeVoidAsync("updateChart", chart.ChartId, newLabel, eventCount, warningCount, errorCount));
+                }
+            }
+        });
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (hubConnection is not null)
+        await SignalRService.StopSignalRConnection();
+        foreach (var timer in semiModeTimers.Values)
         {
-            await hubConnection.DisposeAsync();
+            timer.Dispose();
         }
     }
 
-    private string GetBarColor(int category)
+    private IEnumerable<TimeGroup> GroupLogsByTime(List<LogModel> logs, double dateRange, string mode)
     {
-        return category switch
+        if (mode == "Semi" || dateRange <= 1)
         {
-            1 => "green",
-            2 => "yellow",
-            3 => "red",
-            _ => "blue"
-        };
-    }
-
-    private string GetCategoryName(int category)
-    {
-        return category switch
+            return logs.GroupBy(log => log.CreatedDate.ToString("HH:mm"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
+        else if (dateRange <= 3)
         {
-            1 => "Events",
-            2 => "Warnings",
-            3 => "Errors",
-            _ => "Unknown"
-        };
-    }
-
-    // Tilføjet funktion til at runde op til nærmeste 50
-    private int RoundUpToNearest(int value, int nearest)
-    {
-        return (int)(Math.Ceiling(value / (double)nearest) * nearest);
-    }
-
-    private class LogFilter
-    {
-        public DateTime StartDate { get; set; }
-        public DateTime EndDate { get; set; }
-        public string Category { get; set; }
-    }
-
-    private class Graph
-    {
-        public string Title { get; set; }
-        public List<LogDataGrouped> LogDataGroupedByDate { get; set; }
-        public int MaxLogCount { get; set; }
-        public LogFilter Filter { get; set; }
-    }
-
-    private class LogData
-    {
-        public DateTime Date { get; set; }
-        public int Category { get; set; }
-        public int Count { get; set; }
-    }
-
-    private class LogDataGrouped
-    {
-        public DateTime Date { get; set; }
-        public List<LogData> Categories { get; set; }
+            return logs.GroupBy(log => log.CreatedDate.ToString("MM-dd HH:00"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
+        else
+        {
+            return logs.GroupBy(log => log.CreatedDate.ToString("yyyy-MM-dd"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
     }
 }

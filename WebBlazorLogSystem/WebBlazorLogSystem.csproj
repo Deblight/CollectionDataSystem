@@ -1,30 +1,46 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-  </PropertyGroup>
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
 
-  <ItemGroup>
-    <PackageReference Include="Blazor-ApexCharts" Version="3.4.0" />
-    <PackageReference Include="Blazor.Bootstrap" Version="3.0.0" />
-    <PackageReference Include="ChartJs.Blazor" Version="1.1.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="8.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="8.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.8" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="8.0.8" />
-  </ItemGroup>
+		<!-- Tilføj denne linje for at konfigurere statiske web assets -->
+		<StaticWebAssetBasePath Condition="'$(StaticWebAssetBasePath)'==''">/</StaticWebAssetBasePath>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\ApplicationLogSystem\ApplicationLogSystem.csproj" />
-    <ProjectReference Include="..\InfrastructureLogSystem\InfrastructureLogSystem.csproj" />
-  </ItemGroup>
+	<ItemGroup>
+	  <Content Remove="wwwroot\OwnJS\TestScript.js" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="wwwroot\Picture\" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="bootstrap" Version="5.3.3" />
+		<PackageReference Include="BootstrapBlazor" Version="8.9.0" />
+		<PackageReference Include="Chart.js" Version="3.7.1" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="8.0.8" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.8" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="8.0.8" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.8" PrivateAssets="all" />
+		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.8" />
+		<PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="8.0.8" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\ApplicationLogSystem\ApplicationLogSystem.csproj" />
+		<ProjectReference Include="..\InfrastructureLogSystem\InfrastructureLogSystem.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Folder Include="wwwroot\Picture\" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="Pages\LogDataView.razor" />
+		<None Include="wwwroot\OwnJS\TestScript.js" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\TestScript.js" />
+	</ItemGroup>
 
 </Project>

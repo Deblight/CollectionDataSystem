@@ -1,0 +1,17 @@
+﻿.mud-table td,
+.mud-table th {
+    border: 1px solid #ccc; /* Både vandrette og lodrette linjer */
+}
+
+.mud-table {
+    border-collapse: collapse; /* Sørg for, at linjerne ikke overlapper */
+}
+
+.row .col-md-4 {
+    padding-left: 5px;
+    padding-right: 5px;
+}
+
+.form-control {
+    width: 25% !important; /* Tvinger bredden til 25% */
+}

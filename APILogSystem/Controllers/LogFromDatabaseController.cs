@@ -21,15 +21,23 @@ namespace APILogSystem.Controllers
             _errorLoggingService = errorLoggingService;
         }
 
-        // GET api/GetLogFromDatabase
+        // GET api/LogFromDatabase
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Log>>> Get()
+        public async Task<ActionResult<IEnumerable<Log>>> Get([FromQuery] DateTime? StartDate, [FromQuery] DateTime? EndDate)
         {
             try
             {
-                // Hent alle logs fra databasen
+                // Hvis StartDate og EndDate ikke er angivet, sæt dem til fornuftige standarder
+                var startDate = StartDate ?? DateTime.MinValue;
+                var endDate = EndDate ?? DateTime.MaxValue;
+
+                // Hent og filtrer logs fra databasen baseret på CreatedDate
                 var logs = await _logRepository.GetAllAsync();
-                return Ok(logs);
+                var filteredLogs = logs
+                    .Where(log => log.CreatedDate >= startDate && log.CreatedDate <= endDate)
+                    .ToList();
+
+                return Ok(filteredLogs);
             }
             catch (Exception ex)
             {
