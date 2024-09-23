@@ -28,10 +28,10 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.CreateLog
                     Description = command.Description,
                     CreatedDate = command.CreatedDate,
                     EventSource = command.EventSource,
-                    Type = command.Type,
+                    ErrorCode = command.ErrorCode,
                     Category = command.Category,
-                    StackTrace = command.StackTrace 
-
+                    StackTrace = command.StackTrace,
+                    ResponseTime = command.ResponseTime // Registrer ResponseTime
                 };
 
                 var result = await _logRepository.AddAsync(log);
@@ -44,7 +44,6 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.CreateLog
                 catch (Exception notifyEx)
                 {
                     // Hvis der opstår en fejl under notifikationen, logges den til en fallback-metode eller systemlog
-                    // Her kan du bruge en anden logmekanisme, fx en simpel tekstfil eller en systemlog
                     Console.WriteLine($"Error notifying clients: {notifyEx.Message}");
                 }
 

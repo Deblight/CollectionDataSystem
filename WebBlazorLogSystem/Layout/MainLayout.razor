@@ -1,16 +1,89 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
+﻿@attribute [Authorize] // Kræver autorisation for at bruge MainLayout
+
+@using WebBlazorLogSystem.Service
+@inherits LayoutComponentBase
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject LogoutService LogoutService
+@using System.Security.Claims
+@using System.Threading
+
+<div class="page" @onmousemove="ResetInactivityTimer" @onkeydown="ResetInactivityTimer" @onclick="ResetInactivityTimer">
     <div class="sidebar">
         <NavMenu />
     </div>
 
     <main>
         <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            <div class="left-section">
+                @if (isAuthenticated)
+                {
+                    <div class="user-info">
+                        <span>Welcome, @userEmail</span>
+                        <button class="btn btn-warning" @onclick="Logout">Logout</button>
+                    </div>
+                }
+            </div>
+            <div class="right-section">
+                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            </div>
         </div>
 
         <article class="content px-4">
+            
             @Body
         </article>
     </main>
 </div>
+
+<div>@($"Is Authenticated: {isAuthenticated}")</div>
+
+@code {
+    private bool isAuthenticated;
+    private string? userEmail;
+    private Timer? _inactivityTimer;
+    private readonly TimeSpan _timeoutPeriod = TimeSpan.FromMinutes(10); // Inaktivitet timeout periode
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        isAuthenticated = user.Identity?.IsAuthenticated ?? false;
+
+        if (isAuthenticated)
+        {
+            userEmail = user.FindFirst(c => c.Type == ClaimTypes.Email)?.Value;
+            StartInactivityTimer();
+        }
+    }
+
+    private void StartInactivityTimer()
+    {
+        // Start eller genstart inaktivitetstimeren
+        _inactivityTimer?.Dispose();
+        _inactivityTimer = new Timer(LogoutDueToInactivity, null, _timeoutPeriod, Timeout.InfiniteTimeSpan);
+    }
+
+    private void ResetInactivityTimer()
+    {
+        // Nulstil timeren, hvis der er brugeraktivitet
+        _inactivityTimer?.Change(_timeoutPeriod, Timeout.InfiniteTimeSpan);
+    }
+
+    private async void LogoutDueToInactivity(object? state)
+    {
+        await LogoutService.LogoutAsync();
+    }
+
+    private async Task Logout()
+    {
+        await LogoutService.LogoutAsync();
+        Navigation.NavigateTo("/login", true);
+    }
+
+    public void Dispose()
+    {
+        _inactivityTimer?.Dispose();
+    }
+}

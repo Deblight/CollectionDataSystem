@@ -14,13 +14,17 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // Add CORS policy
+// CORS policy in Program.cs or Startup.cs
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient",
-        builder => builder.WithOrigins("https://localhost:7259")
+        builder => builder.WithOrigins("https://localhost:7259")  // Ensure Blazor URL matches here
                           .AllowAnyMethod()
-                          .AllowAnyHeader());
+                          .AllowAnyHeader()
+                          .AllowCredentials()); // Important for SignalR
 });
+
+
 
 // Register infrastructure services via the ServiceContainer
 builder.Services.AddInfrastructureServices(builder.Configuration);
@@ -29,7 +33,6 @@ builder.Services.AddSignalR();
 // JWT Authentication setup
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var key = Encoding.ASCII.GetBytes(jwtSettings["SecretKey"]);
-
 
 builder.Services.AddAuthentication(options =>
 {
@@ -71,6 +74,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Map SignalR hubs
+app.MapHub<LogHub>("/loghub");  // SignalR hub for real-time log updates
 
 // Manual call to DoSomeDatabaseWorkAsync for testing with a string parameter
 using (var scope = app.Services.CreateScope())

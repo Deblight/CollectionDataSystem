@@ -8,12 +8,19 @@
 @using Microsoft.JSInterop
 @using WebBlazorLogSystem
 @using WebBlazorLogSystem.Layout
-@using ApexCharts
 @using WebBlazorLogSystem.Models
-@using ApplicationLogSystem.Command.Users.CreateUser;
-@using ApplicationLogSystem.Command.Users.Interface;
-@using ApplicationLogSystem.Queries.Users.GetUserTIme;
+@using ApplicationLogSystem.Command.Users.CreateUser
+@using ApplicationLogSystem.Command.Users.Interface
+@using ApplicationLogSystem.Queries.Users.GetUserTIme
 @using ApplicationLogSystem.Queries.Users.Interface
-@using ApplicationLogSystem.IRepository;
-@using InfrastructureLogSystem.DependencyInjection;
-
+@using ApplicationLogSystem.IRepository
+@using InfrastructureLogSystem.DependencyInjection
+@using ApplicationLogSystem.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@using WebBlazorLogSystem.Service
+@using Microsoft.AspNetCore.SignalR.Client
+@using BootstrapBlazor
+@using WebBlazorLogSystem.Service.ServiceInterface
+@using DomainLogSystem.Models
+@using System.Security.Claims

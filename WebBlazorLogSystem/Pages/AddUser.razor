@@ -1,7 +1,6 @@
 ﻿@page "/AddUser"
-
-@using WebBlazorLogSystem.Models
-@inject HttpClient Http
+@attribute [Authorize]
+@inject IUserService UserService
 
 <h3>Create User</h3>
 <link href="css/UserCss/CreateUserCss.css" rel="stylesheet" />
@@ -37,20 +36,14 @@
     {
         try
         {
-            var response = await Http.PostAsJsonAsync("https://localhost:7173/api/User/Create", newUser);
-
-            if (response.IsSuccessStatusCode)
+            var userId = await UserService.CreateUserAsync(newUser);
+            if (userId > 0)
             {
                 message = "User created successfully!";
             }
-            else if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
-            {
-                var errorResponse = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-                message = $"Failed to create user. Error: {errorResponse?.Message}";
-            }
             else
             {
-                message = "Failed to create user. Error: " + response.ReasonPhrase;
+                message = "Failed to create user.";
             }
         }
         catch (Exception ex)
@@ -58,12 +51,4 @@
             message = $"Error: {ex.Message}";
         }
     }
-
-    // Klasse til at matche fejlbeskeden fra API'et
-    public class ErrorResponse
-    {
-        public string Message { get; set; }
-    }
-
-
 }

@@ -3,6 +3,7 @@ using ApplicationLogSystem.Queries.LogofOwnSystem.Interface;
 using DomainLogSystem.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using ApplicationLogSystem.Services.Interface;
 
@@ -26,25 +27,36 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetAllLog
 
         public async Task<IEnumerable<Log>> HandleAsync()
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 var logs = await _logRepository.GetAllAsync();
 
-                // Log hændelsen som en succes
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
+
+                // Log hændelsen som en succes med responstid
                 await _eventLoggingService.LogEventAsync(
                     title: "Get All Logs",
                     description: $"Successfully retrieved {logs?.Count() ?? 0} logs.",
                     eventSource: "GetAllLogsQueryHandler",
                     successStatusKey: "OK",
-                    category: "Event"
+                    category: 1,
+                    responseTime: responseTime
                 );
 
                 return logs;
             }
             catch (Exception ex)
             {
+                // Stop tidstagningen i tilfælde af en fejl
+                stopwatch.Stop();
+
                 // Log fejlen og kast den videre
-                await _errorLoggingService.LogErrorAsync(ex, "GetAllLogsQueryHandler");
+                await _errorLoggingService.LogErrorAsync(ex, "GetAllLogsQueryHandler", stopwatch.Elapsed.TotalMilliseconds);
                 throw;
             }
         }

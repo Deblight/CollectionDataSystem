@@ -1,0 +1,51 @@
+﻿.login-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    border: 1px solid #ccc;
+    border-radius: 8px; /* Bløde kanter */
+    background-color: #f9f9f9;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    width: 300px; /* Fast bredde for at sikre ensartet udseende */
+    margin: auto; /* Centrer formen på siden */
+}
+
+.login-header {
+    margin-bottom: 10px; /* Reduceret for mindre plads mellem header og input-felter */
+    text-align: center; /* Centrerer tekst */
+    width: 100%; /* Sørger for at headeren fylder bredden af formen */
+}
+
+.form-group {
+    margin-bottom: 15px;
+    width: 100%; /* Gør input felter fuld bredde inden for .login-form */
+}
+
+.form-control {
+    width: 100%;
+    padding: 8px;
+    border-radius: 4px; /* Bløde kanter på input felter */
+    border: 1px solid #ccc;
+}
+
+.login-button {
+    width: 100%;
+    padding: 8px;
+    border-radius: 4px;
+    background-color: #0056b3;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+    .login-button:hover {
+        background-color: #004494; /* En mørkere blå farve ved hover */
+    }
+
+.error-message {
+    color: red; /* Gør fejlbeskedens tekst rød */
+    font-size: 0.9em; /* Lidt mindre tekststørrelse for subtilitet */
+    padding-top: 5px; /* Lidt plads over teksten for luft */
+}

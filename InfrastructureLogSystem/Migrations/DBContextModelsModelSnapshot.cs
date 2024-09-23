@@ -22,6 +22,36 @@ namespace InfrastructureLogSystem.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("DomainLogSystem.Models.ChartConfiguration", b =>
+                {
+                    b.Property<int>("ChartConfigurationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ChartConfigurationId"));
+
+                    b.Property<string>("ChartType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ChartConfigurationId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ChartConfigurations");
+                });
+
             modelBuilder.Entity("DomainLogSystem.Models.Event", b =>
                 {
                     b.Property<int>("EventId")
@@ -33,9 +63,8 @@ namespace InfrastructureLogSystem.Migrations
                     b.Property<int>("ApiEndpointId")
                         .HasColumnType("int");
 
-                    b.Property<string>("CodeEvent")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
 
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
@@ -43,10 +72,29 @@ namespace InfrastructureLogSystem.Migrations
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("EventType")
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ErrorCode")
                         .HasColumnType("int");
 
+                    b.Property<string>("EventSource")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("ResponseTime")
+                        .HasColumnType("float");
+
+                    b.Property<string>("StackTrace")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -103,9 +151,8 @@ namespace InfrastructureLogSystem.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LogId"));
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
@@ -114,9 +161,15 @@ namespace InfrastructureLogSystem.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("ErrorCode")
+                        .HasColumnType("int");
+
                     b.Property<string>("EventSource")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("ResponseTime")
+                        .HasColumnType("float");
 
                     b.Property<string>("StackTrace")
                         .IsRequired()
@@ -125,9 +178,6 @@ namespace InfrastructureLogSystem.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("int");
 
                     b.HasKey("LogId");
 
@@ -142,6 +192,10 @@ namespace InfrastructureLogSystem.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SystemId"));
 
+                    b.Property<string>("ApiName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Authentication")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -150,15 +204,7 @@ namespace InfrastructureLogSystem.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("EndpointUrl")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -204,6 +250,17 @@ namespace InfrastructureLogSystem.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("DomainLogSystem.Models.ChartConfiguration", b =>
+                {
+                    b.HasOne("DomainLogSystem.Models.User", "User")
+                        .WithMany("ChartConfigurations")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DomainLogSystem.Models.Event", b =>
                 {
                     b.HasOne("DomainLogSystem.Models.SystemPoint", "ApiEndpoint")
@@ -233,6 +290,8 @@ namespace InfrastructureLogSystem.Migrations
 
             modelBuilder.Entity("DomainLogSystem.Models.User", b =>
                 {
+                    b.Navigation("ChartConfigurations");
+
                     b.Navigation("FocusEventNotifications");
                 });
 #pragma warning restore 612, 618

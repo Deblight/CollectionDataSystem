@@ -1,10 +1,4 @@
 ﻿using DomainLogSystem.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection.Emit;
-using System.Text;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace InfrastructureLogSystem.DataContext
@@ -19,18 +13,28 @@ namespace InfrastructureLogSystem.DataContext
         public DbSet<User> Users { get; set; }
         public DbSet<Log> Logs { get; set; }
 
+        // Add the new DbSet for ChartConfiguration
+        public DbSet<ChartConfiguration> ChartConfigurations { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Define the relationship between Event and ApiEndpoint
             modelBuilder.Entity<Event>()
                 .HasOne(e => e.ApiEndpoint)
                 .WithMany(s => s.Events)
                 .HasForeignKey(e => e.ApiEndpointId);
 
+            // Define the relationship between FocusEventNotification and User
             modelBuilder.Entity<FocusEventNotification>()
                 .HasOne(f => f.TheUser)
                 .WithMany(u => u.FocusEventNotifications)
                 .HasForeignKey(f => f.UserId);
-        }
 
+            // Define the relationship between User and ChartConfiguration
+            modelBuilder.Entity<ChartConfiguration>()
+                .HasOne(c => c.User)
+                .WithMany(u => u.ChartConfigurations)
+                .HasForeignKey(c => c.UserId);
+        }
     }
 }

@@ -1,0 +1,529 @@
+﻿@page "/logstatistics"
+@attribute [Authorize]
+@inject ILogService LogService
+@inject ISignalRService SignalRService
+@inject IChartConfigurationService ChartConfigurationService
+@inject AuthenticationStateProvider _authStateProvider
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject HttpClient _httpClient
+
+<h3>Log Statistics - Add Multiple Charts</h3>
+<link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
+
+<script src="OwnJS/CombinedChart.js"></script>
+
+<!-- Buttons to add charts -->
+<div class="col-md-6">
+    <button class="btn btn-primary" @onclick="AddLineChart">Add Line Chart</button>
+    <button class="btn btn-primary" @onclick="AddPillarChart">Add Bar Chart</button>
+    <button class="btn btn-primary" @onclick="AddPieChart">Add Pie Chart</button>
+</div>
+
+<!-- Chart grid layout -->
+<div class="row">
+    @if (charts != null && charts.Any())
+    {
+        <div class="row">
+            @foreach (var chart in charts)
+            {
+                @if (chart != null)
+                {
+                    <div class="col-md-4">
+                        <div class="chart-container">
+                            <!-- Chart Title -->
+                            <h4>@chart.Title</h4>
+
+                            <!-- Save/Update Toggle Switch -->
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" @onchange="@(async (e) => await ToggleSaveUpdateChart(chart, (bool)((ChangeEventArgs)e).Value))" id="saveSwitch-@chart.ChartId" />
+                                <label class="form-check-label" for="saveSwitch-@chart.ChartId">
+                                    @(chart.Saved ? "Saved" : "Not Saved")
+                                </label>
+                            </div>
+
+                            <!-- Mode Selection Dropdown -->
+                            <div>
+                                <label>Select Mode:</label>
+                                <select @onchange="@(async (e) => await OnModeChange(chart, e))" class="form-control" style="width: 50%;">
+                                    <option value="Custom" selected="@(chart.Mode == "Custom")">Custom</option>
+                                    <option value="Semi" selected="@(chart.Mode == "Semi")">Semi</option>
+                                    <option value="Live" selected="@(chart.Mode == "Live")">Live</option>
+                                </select>
+                            </div>
+
+
+
+
+                            <!-- Custom Mode Filters -->
+                            @if (chart.Mode == "Custom" && chart.Filter != null)
+                            {
+                                <div>
+                                    <label>Start Date:</label>
+                                    <input type="date" @bind="chart.Filter.StartDate" class="form-control" style="width: 50%;" />
+                                    <label>End Date:</label>
+                                    <input type="date" @bind="chart.Filter.EndDate" class="form-control" style="width: 50%;" />
+                                    <button class="btn btn-success" @onclick="@(async () => await UpdateCustomChart(chart))" style="margin-top: 10px;">Update Chart</button>
+                                </div>
+                            }
+
+
+                            <!-- Chart Canvas for Chart.js -->
+                            <canvas id="@chart.ChartId" width="400" height="300"></canvas>
+
+                            <!-- Pie Chart Specific: Percentage Box -->
+                            @if (chart.ChartType == "pie")
+                            {
+                                <div id="pie-percentage-box-@chart.ChartId" class="percentage-box" style="margin-top: 10px;">
+                                    <!-- Percentages will be updated here via JavaScript -->
+                                </div>
+                            }
+
+                            <!-- Delete Chart Button -->
+                            <button class="btn btn-sm btn-danger" @onclick="() => DeleteChart(chart)" style="margin-top: 10px;">
+                                Delete Chart
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+</div>
+
+
+
+@code {
+    private List<ChartModel> charts = new List<ChartModel>();
+    private int chartCounter = 0;
+    private List<LogModel> logs = new List<LogModel>();
+    private Dictionary<string, Timer> semiModeTimers = new Dictionary<string, Timer>();
+
+    // Add chart methods
+    private void AddLineChart()
+    {
+        AddChart("Line Chart", "line", "LineChartCanvas" + chartCounter);
+    }
+
+    private void AddPillarChart()
+    {
+        AddChart("Bar Chart", "bar", "PillarChartCanvas" + chartCounter);
+    }
+
+    private void AddPieChart()
+    {
+        AddChart("Pie Chart", "pie", "PieChartCanvas" + chartCounter);
+    }
+
+    private async Task AddChart(string title, string type, string chartId)
+    {
+        var userId = await GetUserIdAsync(); // Get the logged-in user's ID
+        if (userId == null) return;
+
+        var newChart = new ChartModel
+            {
+                Title = title,
+                ChartType = type,
+                ChartId = chartId,
+                Filter = new LogFilter { StartDate = DateTime.Now.AddDays(-7), EndDate = DateTime.Now }, // Make sure Filter is initialized
+                Mode = "Custom",
+                UserId = userId.Value,
+                Saved = false
+            };
+
+
+        charts.Add(newChart); // Add chart to the list
+        chartCounter++;
+
+        // Initialize the chart without saving it to the database
+        await InitializeChart(newChart);
+    }
+
+    private async Task ToggleSaveUpdateChart(ChartModel chart, bool save)
+    {
+        // Clear any existing chart before creating or updating
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        if (save)
+        {
+            // If the chart is not saved, create it using the service
+            if (!chart.Saved)
+            {
+                var chartId = await ChartConfigurationService.CreateChartConfiguration(chart);
+                if (chartId > 0)
+                {
+                    chart.Saved = true;
+                    chart.ChartConfigurationId = chartId; // Update the chart with the new ID from the database
+                }
+            }
+            // If the chart is already saved, update it using the service
+            else
+            {
+                await ChartConfigurationService.UpdateChartConfiguration(chart.ChartConfigurationId, chart);
+            }
+        }
+        else
+        {
+            chart.Saved = false;
+        }
+
+        // Re-initialize the chart after updating the save state
+        await InitializeChart(chart);
+    }
+
+
+    private async Task InitializeChart(ChartModel chart)
+    {
+        // Ensure the filter is initialized
+        if (chart.Filter == null)
+        {
+            chart.Filter = new LogFilter
+                {
+                    StartDate = DateTime.Now.AddDays(-7).Date,
+                    EndDate = DateTime.Now
+                };
+        }
+
+        // Ensure the ChartId is set
+        if (string.IsNullOrEmpty(chart.ChartId))
+        {
+            chart.ChartId = "ChartCanvas" + chart.ChartConfigurationId;
+        }
+
+        // Set default dates if missing
+        if (chart.Filter.StartDate == DateTime.MinValue)
+            chart.Filter.StartDate = DateTime.Now.AddDays(-7).Date;
+
+        if (chart.Filter.EndDate == DateTime.MinValue)
+            chart.Filter.EndDate = DateTime.Now;
+
+        // Ensure the UI is fully rendered before interacting with the DOM
+        await InvokeAsync(StateHasChanged);
+
+        // Remove delay if unnecessary or reduce it for faster performance
+        await Task.Delay(200);
+
+        // Check the mode (Custom, Semi, Live)
+        switch (chart.Mode)
+        {
+            case "Custom":
+                // Load data and render chart for Custom mode
+                await LoadLogStatistics(chart);
+                break;
+
+            case "Semi":
+                // Start semi-mode logic
+                StartSemiMode(chart);
+                break;
+
+            case "Live":
+                // For Live mode, we only need to track real-time data
+                chart.Filter.StartDate = DateTime.Now;
+                chart.Filter.EndDate = DateTime.Now.AddDays(1);
+
+                // Initialize the chart with empty data to start with live updates
+                await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, new string[] { }, new int[] { }, new int[] { }, new int[] { });
+                break;
+        }
+
+        // Create the chart based on type (pie or other)
+        if (chart.ChartType == "pie")
+        {
+            if (chart.Logs != null && chart.Logs.Any())
+            {
+                var totalEvents = chart.Logs.Count(log => log.Category == 1);
+                var totalWarnings = chart.Logs.Count(log => log.Category == 2);
+                var totalErrors = chart.Logs.Count(log => log.Category == 3);
+
+                var totalLogs = totalEvents + totalWarnings + totalErrors;
+                var eventPercentage = totalLogs > 0 ? (totalEvents * 100 / totalLogs) : 0;
+                var warningPercentage = totalLogs > 0 ? (totalWarnings * 100 / totalLogs) : 0;
+                var errorPercentage = totalLogs > 0 ? (totalErrors * 100 / totalLogs) : 0;
+
+                await JS.InvokeVoidAsync("createPieChart", chart.ChartId, new[] { "Events", "Warnings", "Errors" }, new[] { totalEvents, totalWarnings, totalErrors });
+                await JS.InvokeVoidAsync("updatePiePercentageBox", chart.ChartId, eventPercentage, warningPercentage, errorPercentage);
+            }
+            else
+            {
+                // Handle case with no logs (optional: show an empty pie chart or error message)
+                await JS.InvokeVoidAsync("createPieChart", chart.ChartId, new[] { "No Data" }, new[] { 0 });
+            }
+        }
+        else
+        {
+            await RenderChart(chart);
+        }
+    }
+
+
+
+
+
+
+    private async Task LoadLogStatistics(ChartModel chart)
+    {
+        try
+        {
+            // Fetch the logs for the chart based on filter dates
+            chart.Logs = await LogService.GetLogStatistics(chart.Filter.StartDate, chart.Filter.EndDate);
+
+            // Ensure logs are loaded and chart can be rendered
+            if (chart.Logs != null && chart.Logs.Any())
+            {
+                await RenderChart(chart); // Render the chart with the logs
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching log data: {ex.Message}");
+        }
+    }
+
+    private async Task RenderChart(ChartModel chart)
+    {
+        var dateRange = (chart.Filter.EndDate - chart.Filter.StartDate).TotalDays;
+        var groupedLogs = GroupLogsByTime(chart.Logs, dateRange, chart.Mode);
+
+        var labels = groupedLogs.Select(log => log.Key).ToArray();
+        var eventData = groupedLogs.Select(log => log.EventCount).ToArray();
+        var warningData = groupedLogs.Select(log => log.WarningCount).ToArray();
+        var errorData = groupedLogs.Select(log => log.ErrorCount).ToArray();
+
+        // Kald JavaScript til at oprette diagrammet (linje eller søjle)
+        await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, labels, eventData, warningData, errorData);
+    }
+
+
+    private async Task UpdateCustomChart(ChartModel chart)
+    {
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+        await LoadLogStatistics(chart);
+    }
+    private void DeleteChart(ChartModel chart)
+    {
+        JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        if (chart.Saved)
+        {
+            _ = ChartConfigurationService.DeleteChartConfiguration(chart.ChartConfigurationId);
+        }
+
+        charts.Remove(chart);
+    }
+
+    private async Task OnModeChange(ChartModel chart, ChangeEventArgs e)
+    {
+        // Get the selected mode from the dropdown
+        var selectedMode = e.Value.ToString();
+
+        // Set the chart mode to the selected mode
+        chart.Mode = selectedMode;
+
+        // Clear the chart before switching modes
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        // Handle the mode logic
+        if (chart.Mode == "Live")
+        {
+            chart.Filter.StartDate = DateTime.Now;
+            chart.Filter.EndDate = DateTime.Now.AddDays(1);
+            logs.Clear();
+            await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, new string[] { }, new int[] { }, new int[] { }, new int[] { });
+        }
+        else if (chart.Mode == "Semi")
+        {
+            StartSemiMode(chart);
+        }
+        else if (chart.Mode == "Custom")
+        {
+            chart.Filter.StartDate = DateTime.Now.AddDays(-7).Date;
+            chart.Filter.EndDate = DateTime.Now;
+            await LoadLogStatistics(chart);
+        }
+
+        // Re-render the UI to reflect the mode change
+        await InvokeAsync(StateHasChanged);
+    }
+
+
+
+    private void StartSemiMode(ChartModel chart)
+    {
+        // Dispose of any existing timers for this chart
+        if (semiModeTimers.ContainsKey(chart.ChartId))
+        {
+            semiModeTimers[chart.ChartId]?.Dispose();
+        }
+
+        // Set start and end dates for Semi-mode (last 5 minutes)
+        chart.Filter.StartDate = DateTime.Now.AddMinutes(-5);
+        chart.Filter.EndDate = DateTime.Now;
+
+        // Load initial data for Semi-mode
+        LoadSemiModeData(chart).ContinueWith(async _ =>
+        {
+            // Set up a timer that triggers every minute
+            var timer = new Timer(async _ =>
+            {
+                chart.Filter.StartDate = DateTime.Now.AddMinutes(-5);
+                chart.Filter.EndDate = DateTime.Now;
+
+                await LoadSemiModeData(chart); // Load data every minute
+            }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)); // First trigger after 1 minute, then every minute
+
+            semiModeTimers[chart.ChartId] = timer; // Store timer reference
+        });
+    }
+
+    private async Task LoadSemiModeData(ChartModel chart)
+    {
+        await LoadLogStatistics(chart); // Load logs based on current filter
+
+        if (chart.Mode == "Semi")
+        {
+            var dateRange = (chart.Filter.EndDate - chart.Filter.StartDate).TotalDays;
+            var groupedLogs = GroupLogsByTime(chart.Logs, dateRange, "Semi");
+
+            // Call JavaScript to get the chart labels (should return an array)
+            var existingLabels = await JS.InvokeAsync<string[]>("getChartLabels", chart.ChartId);
+
+            // Get new labels and data from the grouped logs
+            var newLabels = groupedLogs.Select(log => log.Key).ToArray();
+            var eventData = groupedLogs.Select(log => log.EventCount).ToArray();
+            var warningData = groupedLogs.Select(log => log.WarningCount).ToArray();
+            var errorData = groupedLogs.Select(log => log.ErrorCount).ToArray();
+
+            // Filter out labels that already exist in the chart
+            var filteredLabels = newLabels.Where(label => !existingLabels.Contains(label)).ToArray();
+            var filteredEventData = eventData.Skip(existingLabels.Length).ToArray();
+            var filteredWarningData = warningData.Skip(existingLabels.Length).ToArray();
+            var filteredErrorData = errorData.Skip(existingLabels.Length).ToArray();
+
+            // Update the chart with new labels and data
+            await JS.InvokeVoidAsync("updateChart", chart.ChartId, filteredLabels, filteredEventData, filteredWarningData, filteredErrorData);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Initialize SignalR connection
+        await SignalRService.InitializeSignalRConnection();
+
+        // Fetch the current user ID
+        var userId = await GetUserIdAsync();
+
+        if (userId != null)
+        {
+            try
+            {
+                // Load saved charts for the user from the ChartConfigurationService
+                charts = await ChartConfigurationService.GetAllChartConfigurations(userId.Value);
+
+                if (charts != null && charts.Any())
+                {
+                    // Gå igennem gemte diagrammer og initialiser dem
+                    foreach (var chart in charts)
+                    {
+                        chart.Saved = true; // Marker diagrammet som gemt, da det kommer fra databasen
+                        await InitializeChart(chart); // Initialiser diagrammet med gemt konfiguration
+                    }
+                }
+                else
+                {
+                    // Ingen gemte diagrammer fundet, vis standardtilstand
+                    charts = new List<ChartModel>();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading chart configurations: {ex.Message}");
+            }
+        }
+
+        // SignalR live updates handling (if relevant)
+        SignalRService.OnReceiveLogUpdate(log =>
+        {
+            logs.Add(log);
+
+            foreach (var chart in charts.Where(c => c.Mode == "Live"))
+            {
+                // Handle live updates for different chart types (line, bar, pie, etc.)
+                if (chart.ChartType == "pie")
+                {
+                    var totalEvents = logs.Count(l => l.Category == 1);
+                    var totalWarnings = logs.Count(l => l.Category == 2);
+                    var totalErrors = logs.Count(l => l.Category == 3);
+                    InvokeAsync(() => JS.InvokeVoidAsync("updatePieChart", chart.ChartId, totalEvents, totalWarnings, totalErrors));
+                }
+                else
+                {
+                    var newLabel = log.CreatedDate.ToString("HH:mm:ss");
+                    var eventCount = logs.Count(l => l.Category == 1);
+                    var warningCount = logs.Count(l => l.Category == 2);
+                    var errorCount = logs.Count(l => l.Category == 3);
+
+                    InvokeAsync(() => JS.InvokeVoidAsync("updateChart", chart.ChartId, newLabel, eventCount, warningCount, errorCount));
+                }
+            }
+        });
+    }
+    private async Task<int?> GetUserIdAsync()
+    {
+        // Retrieve the current authentication state
+        var authState = await ((CustomAuthenticationStateProvider)_authStateProvider).GetAuthenticationStateAsync();
+
+        // Extract the user ID claim from the JWT token
+        var userIdClaim = authState.User.FindFirst(c => c.Type == ClaimTypes.NameIdentifier || c.Type == "nameid");
+
+        // If the claim exists, return the user ID, otherwise return null
+        return userIdClaim != null ? int.Parse(userIdClaim.Value) : (int?)null;
+    }
+
+
+
+    public async ValueTask DisposeAsync()
+    {
+        await SignalRService.StopSignalRConnection();
+        foreach (var timer in semiModeTimers.Values)
+        {
+            timer.Dispose();
+        }
+    }
+
+    private IEnumerable<TimeGroup> GroupLogsByTime(List<LogModel> logs, double dateRange, string mode)
+    {
+        if (mode == "Semi" || dateRange <= 1)
+        {
+            return logs.GroupBy(log => log.CreatedDate.ToString("HH:mm"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
+        else if (dateRange <= 3)
+        {
+            return logs.GroupBy(log => log.CreatedDate.ToString("MM-dd HH:00"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
+        else
+        {
+            return logs.GroupBy(log => log.CreatedDate.ToString("yyyy-MM-dd"))
+                .Select(group => new TimeGroup
+                    {
+                        Key = group.Key,
+                        EventCount = group.Count(log => log.Category == 1),
+                        WarningCount = group.Count(log => log.Category == 2),
+                        ErrorCount = group.Count(log => log.Category == 3)
+                    });
+        }
+    }
+}

@@ -1,0 +1,10 @@
+﻿
+.login-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh; /* Fuld højde af viewport */
+    padding: 20px;
+    background: url('/Picture/LakeForest.jpg') no-repeat center center fixed;
+    background-size: cover; /* Sørger for at billedet dækker hele containeren */
+}

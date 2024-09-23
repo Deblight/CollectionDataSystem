@@ -1,6 +1,7 @@
 ﻿using ApplicationLogSystem.IRepository;
 using DomainLogSystem.Models;
 using System;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using ApplicationLogSystem.Queries.LogofOwnSystem.Interface;
 using ApplicationLogSystem.Services.Interface;
@@ -25,9 +26,16 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetLog
 
         public async Task<Log> HandleAsync(GetLogQuery query)
         {
+            // Start tidstagningen for at måle responstiden
+            var stopwatch = Stopwatch.StartNew();
+
             try
             {
                 var log = await _logRepository.GetByIdAsync(query.LogId);
+
+                // Stop tidstagningen og beregn responstiden
+                stopwatch.Stop();
+                double responseTime = stopwatch.Elapsed.TotalMilliseconds;
 
                 if (log == null)
                 {
@@ -35,36 +43,40 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetLog
                     var ex = new ArgumentException($"Log with ID {query.LogId} does not exist.");
                     await _errorLoggingService.LogErrorAsync(ex, "GetLogQueryHandler");
 
-                    // Log eventet som mislykket
+                    // Log eventet som mislykket med responstid
                     await _eventLoggingService.LogEventAsync(
                         title: "Get Log",
                         description: $"Failed to retrieve log with ID {query.LogId}.",
                         eventSource: "GetLogQueryHandler",
                         successStatusKey: "NotFound", // Du kan definere en passende status i SuccessStatusCodeMap
-                        category: "Event"
+                        category: 1,
+                        responseTime: responseTime
                     );
 
                     throw ex;
                 }
 
-                // Log eventet som succesfuldt
+                // Log eventet som succesfuldt med responstid
                 await _eventLoggingService.LogEventAsync(
                     title: "Get Log",
                     description: $"Successfully retrieved log with ID {query.LogId}.",
                     eventSource: "GetLogQueryHandler",
                     successStatusKey: "OK",
-                    category: "Event"
+                    category: 1,
+                    responseTime: responseTime
                 );
 
                 return log;
             }
             catch (Exception ex)
             {
+                // Stop tidstagningen i tilfælde af en fejl
+                stopwatch.Stop();
+
                 // Log enhver anden fejl
-                await _errorLoggingService.LogErrorAsync(ex, "GetLogQueryHandler");
+                await _errorLoggingService.LogErrorAsync(ex, "GetLogQueryHandler", stopwatch.Elapsed.TotalMilliseconds);
                 throw;
             }
         }
-
     }
 }

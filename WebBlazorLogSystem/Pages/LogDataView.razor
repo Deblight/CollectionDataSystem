@@ -1,0 +1,207 @@
+﻿@page "/logdataview"
+@attribute [Authorize]
+@inject ILogService LogService
+@inject ISignalRService SignalRService
+@inject NavigationManager Navigation
+
+<h3>LogDataView</h3>
+<link href="/css/DataView/ViewThread.css" rel="stylesheet" />
+
+<!-- SignalR Toggle -->
+<div class="form-check form-switch">
+    <input class="form-check-input" type="checkbox" id="signalrToggle" @bind="isSignalREnabled" />
+    <label class="form-check-label" for="signalrToggle">SignalR Enabled</label>
+</div>
+
+<!-- Filtering Section -->
+<div class="row">
+    <div class="col-auto">
+        <label>Start Date:</label>
+        <input type="date" @bind="filter.StartDate" class="form-control" style="width: 150px;" />
+    </div>
+    <div class="col-auto">
+        <label>End Date:</label>
+        <input type="date" @bind="filter.EndDate" class="form-control" style="width: 150px;" />
+    </div>
+    <div class="col-auto">
+        <label>Category:</label>
+        <select @bind="filter.Category" class="form-control" style="width: 180px;">
+            <option value="">All</option>
+            <option value="1">Category 1 (Event)</option>
+            <option value="2">Category 2 (Warning)</option>
+            <option value="3">Category 3 (Error)</option>
+        </select>
+    </div>
+</div>
+
+<button class="btn btn-primary mt-2" @onclick="UpdateFilteredLogs">Filter Logs</button>
+
+<!-- Data Table Section -->
+@if (pagedLogs == null || pagedLogs.Count == 0)
+{
+    <p>No logs available.</p>
+}
+else
+{
+    <table class="table table-bordered table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Log ID</th>
+                <th>Title</th>
+                <th>Description</th>
+                <th>Created Date</th>
+                <th>Event Source</th>
+                <th>Error Code</th>
+                <th>Category</th>
+                <th>Response Time</th>
+                <th>Stack Trace</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var log in pagedLogs)
+            {
+                <tr>
+                    <td>@log.LogId</td>
+                    <td>@log.Title</td>
+                    <td>@log.Description</td>
+                    <td>@log.CreatedDate.ToString("g")</td>
+                    <td>@log.EventSource</td>
+                    <td>@log.ErrorCode</td>
+                    <td>@log.Category</td>
+                    <td>@log.ResponseTime</td>
+                    <td>
+                        <details>
+                            <summary>View Stack Trace</summary>
+                            <p>@log.StackTrace</p>
+                        </details>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (canLoadMore)
+{
+    <button class="btn btn-primary" @onclick="LoadMoreLogs">Load More Logs</button>
+}
+
+@code {
+    private List<LogModel> logs = new List<LogModel>(); // Full list of logs
+    private List<LogModel> pagedLogs = new List<LogModel>(); // Filtered and paged logs
+    private int logsToShow = 10; // Number of logs to show at a time
+    private bool canLoadMore = true; // Track if more logs can be loaded
+    private bool _isSignalREnabled = true; // Track SignalR connection state
+
+    // Filtering criteria
+    private LogFilterDataGridView filter = new LogFilterDataGridView
+        {
+            StartDate = DateTime.Now.AddDays(-7), // Default to last 7 days
+            EndDate = DateTime.Now,               // Default to current date
+            Category = ""                         // Default to all categories
+        };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLogs();
+        await InitializeSignalR();
+    }
+
+    private async Task LoadLogs(bool fullRefresh = false)
+    {
+        try
+        {
+            logs = await LogService.GetLogStatistics(filter.StartDate, filter.EndDate);
+            logs = logs.OrderByDescending(log => log.CreatedDate).ToList();
+            if (fullRefresh)
+            {
+                pagedLogs.Clear(); // Reset paged logs on full refresh
+            }
+            LoadMoreLogs();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading logs: {ex.Message}");
+        }
+    }
+
+    private void LoadMoreLogs()
+    {
+        var newLogs = logs.Skip(pagedLogs.Count).Take(logsToShow).ToList();
+        if (newLogs.Any())
+        {
+            pagedLogs.AddRange(newLogs);
+        }
+
+        canLoadMore = pagedLogs.Count < logs.Count;
+        InvokeAsync(StateHasChanged);
+    }
+
+    // New method to update logs based on filters
+    private void UpdateFilteredLogs()
+    {
+        var endDateAdjusted = filter.EndDate.Date.AddDays(1).AddTicks(-1);
+
+        pagedLogs = logs
+            .Where(log =>
+                log.CreatedDate >= filter.StartDate &&
+                log.CreatedDate <= endDateAdjusted &&
+                (string.IsNullOrEmpty(filter.Category) || log.Category == int.Parse(filter.Category)))
+            .OrderByDescending(log => log.CreatedDate)
+            .Take(logsToShow)
+            .ToList();
+
+        canLoadMore = pagedLogs.Count < logs.Count;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task InitializeSignalR()
+    {
+        await SignalRService.InitializeSignalRConnection();
+        SignalRService.OnReceiveLogUpdate(log =>
+        {
+            if (_isSignalREnabled)
+            {
+                logs.Insert(0, log);
+                pagedLogs.Insert(0, log);
+                InvokeAsync(StateHasChanged);
+            }
+        });
+    }
+
+    private async Task ToggleSignalR()
+    {
+        if (_isSignalREnabled)
+        {
+            await SignalRService.InitializeSignalRConnection();
+            await LoadLogs(true); // Full refresh when toggling back on
+        }
+        else
+        {
+            await SignalRService.StopSignalRConnection();
+        }
+    }
+
+    private async Task OnSignalRToggleChanged()
+    {
+        await ToggleSignalR();
+    }
+
+    public bool isSignalREnabled
+    {
+        get => _isSignalREnabled;
+        set
+        {
+            if (_isSignalREnabled != value)
+            {
+                _isSignalREnabled = value;
+                OnSignalRToggleChanged();
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await SignalRService.StopSignalRConnection();
+    }
+}

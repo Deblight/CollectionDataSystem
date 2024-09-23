@@ -12,3 +12,4 @@ namespace ApplicationLogSystem.Command.Users.Login
         public string Password { get; set; }
     }
 }
+              
