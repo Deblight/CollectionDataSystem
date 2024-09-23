@@ -25,6 +25,14 @@ using ApplicationLogSystem.Services;
 using System.Net.Http;
 using ApplicationLogSystem.Command.Users.Logout;
 using Microsoft.AspNetCore.Components.Authorization;
+using ApplicationLogSystem.Queries.ChartConfigurations.Interface;
+using ApplicationLogSystem.Command.ChartConfigurations.CreateChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.Interface;
+using ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfiguration;
+using ApplicationLogSystem.Queries.ChartConfigurations.GetChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.DeleteChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.UpdateChartConfiguration;
+
 
 namespace InfrastructureLogSystem.DependencyInjection
 {
@@ -38,6 +46,7 @@ namespace InfrastructureLogSystem.DependencyInjection
                     sqlOptions => sqlOptions.MigrationsAssembly("InfrastructureLogSystem")));
 
             // Registrer HttpClient for API-kald
+
             services.AddHttpClient<ILogRepository, LogRepository>();
 
             // Registrer JwtSettings
@@ -46,6 +55,7 @@ namespace InfrastructureLogSystem.DependencyInjection
             // Registrer repository
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<ILogRepository, LogRepository>();
+            services.AddScoped<IChartConfigurationRepository, ChartConfigurationRepository>();
 
             // Registrer command handlers
             services.AddScoped<ICreateUserHandler, CreateUserCommandHandler>();
@@ -57,6 +67,14 @@ namespace InfrastructureLogSystem.DependencyInjection
             services.AddScoped<IGetAllUsersHandler, GetAllUsersQueryHandler>();
             services.AddScoped<IGetUserHandler, GetUserByIdQueryHandler>();
             services.AddScoped<IGetUserCreationStatisticsHandler, GetUserCreationStatisticsQueryHandler>();
+
+            services.AddScoped<ICreateChartConfigurationHandler, CreateChartConfigurationCommandHandler>();
+            services.AddScoped<IUpdateChartConfigurationHandler, UpdateChartConfigurationCommandHandler>();  // Add Update handler
+            services.AddScoped<IDeleteChartConfigurationHandler, DeleteChartConfigurationCommandHandler>();  // Add Delete handler
+            services.AddScoped<IGetChartConfigurationHandler, GetChartConfigurationCommandHandler>();
+            services.AddScoped<IGetAllChartConfigurationsHandler, GetAllChartConfigurationsCommandHandler>();
+
+
 
             services.AddScoped<ICreateLogHandler<CreateLogCommand, int>, CreateLogCommandHandler>();
             services.AddScoped<IErrorandWarningLoggingService, ErrorandWarningLoggingService>();
