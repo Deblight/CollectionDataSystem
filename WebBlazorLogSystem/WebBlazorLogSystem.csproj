@@ -4,14 +4,8 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-
-		<!-- Tilføj denne linje for at konfigurere statiske web assets -->
 		<StaticWebAssetBasePath Condition="'$(StaticWebAssetBasePath)'==''">/</StaticWebAssetBasePath>
 	</PropertyGroup>
-
-	<ItemGroup>
-	  <Content Remove="wwwroot\OwnJS\TestScript.js" />
-	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="bootstrap" Version="5.3.3" />
@@ -32,15 +26,6 @@
 
 	<ItemGroup>
 		<Folder Include="wwwroot\Picture\" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="Pages\LogDataView.razor" />
-		<None Include="wwwroot\OwnJS\TestScript.js" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\TestScript.js" />
 	</ItemGroup>
 
 </Project>

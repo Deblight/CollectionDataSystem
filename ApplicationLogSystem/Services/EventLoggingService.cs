@@ -1,6 +1,7 @@
 ﻿using ApplicationLogSystem.Command.LogofOwnSystem.CreateLog;
 using ApplicationLogSystem.Command.LogofOwnSystem.Interface;
 using ApplicationLogSystem.Services.Interface;
+using DomainLogSystem.Models; // Add this to use LogCategory
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -54,14 +55,13 @@ namespace ApplicationLogSystem.Services
             _createLogHandler = createLogHandler;
         }
 
-        public async Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, int category, string stackTrace = null, double responseTime = 0)
+        public async Task LogEventAsync(string title, string description, string eventSource, string successStatusKey, Log.LogCategory category, string stackTrace = null, double responseTime = 0)
         {
             try
             {
                 // Retrieve the appropriate status code or use OK as a default
                 int successCode = (int)(SuccessStatusCodeMap.ContainsKey(successStatusKey) ? SuccessStatusCodeMap[successStatusKey] : HttpStatusCode.OK);
 
-                
                 var command = new CreateLogCommand(
                     title: title,
                     description: description,
@@ -69,7 +69,7 @@ namespace ApplicationLogSystem.Services
                     eventSource: eventSource,
                     errorCode: successCode,
                     stackTrace: stackTrace ?? "Completed Event",
-                    category: category,
+                     category: category, // Pass LogCategory enum directly
                     responseTime: responseTime
                 );
 

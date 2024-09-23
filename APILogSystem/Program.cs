@@ -5,6 +5,7 @@ using ApplicationLogSystem.Services.Interface;
 using InfrastructureLogSystem.DependencyInjection;
 using InfrastructureLogSystem.SignalR;
 using ApplicationLogSystem.Command.Users.Login; // For JwtSettings
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +15,6 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 // Add CORS policy
-// CORS policy in Program.cs or Startup.cs
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowBlazorClient",
@@ -24,11 +24,14 @@ builder.Services.AddCors(options =>
                           .AllowCredentials()); // Important for SignalR
 });
 
-
-
 // Register infrastructure services via the ServiceContainer
 builder.Services.AddInfrastructureServices(builder.Configuration);
-builder.Services.AddSignalR();
+
+// Register SignalR and configure JSON serialization to prevent object cycles
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+{
+    options.PayloadSerializerOptions.ReferenceHandler = ReferenceHandler.Preserve;
+});
 
 // JWT Authentication setup
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");

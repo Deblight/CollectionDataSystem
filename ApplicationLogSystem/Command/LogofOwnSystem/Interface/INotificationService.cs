@@ -11,6 +11,7 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.Interface
         public interface INotificationService
         {
             Task NotifyLogCreatedAsync(Log log);
+          Task NotifySystemEventCreatedAsync(SystemEvent systemEvent);
         }
     
 }

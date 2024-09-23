@@ -8,6 +8,9 @@ using WebBlazorLogSystem.Service;
 using Microsoft.AspNetCore.SignalR.Client;
 using WebBlazorLogSystem.Service.Diagrams.LogsofSystem;
 using WebBlazorLogSystem.Service.ServiceInterface;
+using WebBlazorLogSystem.Service.ChartServices;
+using WebBlazorLogSystem.Service.UserServices;
+using WebBlazorLogSystem.Service.Diagrams.SystemEventServices;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -25,6 +28,9 @@ builder.Services.AddScoped<ICustomAuthenticationStateProvider, CustomAuthenticat
 // Service Builder
 builder.Services.AddScoped<ILogService, LogService>();
 builder.Services.AddScoped<ISignalRService, SignalRService>();
+builder.Services.AddScoped<IChartConfigurationService, ChartConfigurationService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ISystemEventService, SystemEventService>();
 
 
 // Add BootstrapBlazor

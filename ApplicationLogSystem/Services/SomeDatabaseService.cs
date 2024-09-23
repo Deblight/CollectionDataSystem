@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.Interface;
+using DomainLogSystem.Models;
 
 namespace ApplicationLogSystem.Services
 {
@@ -30,7 +31,7 @@ namespace ApplicationLogSystem.Services
                     title: "Somedata Was Created",
                     description: "Successfully fetched logs from the API.",
                     eventSource: "SomeDatabaseService",
-                    category: 1,
+                    category: Log.LogCategory.Event,
                     successStatusKey: "OK" // Eller en anden passende statuskode fra SuccessStatusCodeMap
                 );
             }

@@ -85,7 +85,7 @@ namespace ApplicationLogSystem.Command.Users.CreateUser
                     description: $"User {command.Username} was successfully created.",
                     eventSource: "CreateUserCommandHandler",
                     successStatusKey: "Created", // Bruger statuskoden for succesfuld oprettelse
-                    category: 1, // Event category
+                    category: Log.LogCategory.Event, // Event category
                     responseTime: responseTime
                 ).Wait();
 

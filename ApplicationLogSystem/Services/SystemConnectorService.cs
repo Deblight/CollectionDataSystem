@@ -1,0 +1,272 @@
+﻿using ApplicationLogSystem.Command.SystemEvents.SystemEventCommands;
+using ApplicationLogSystem.Command.SystemEvents;
+using ApplicationLogSystem.IRepository;
+using ApplicationLogSystem.Services.Interface;
+using ApplicationLogSystem.Services.ServiceModel;
+using DomainLogSystem.Models;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Threading.Tasks;
+using ApplicationLogSystem.Command.LogofOwnSystem.Interface;
+using ApplicationLogSystem.Command.SystemEvents.Interface;
+
+namespace ApplicationLogSystem.Services
+{
+    public class SystemConnectorService : ISystemConnectorService
+    {
+        private readonly HttpClient _httpClient;
+        private readonly ISystemEventRepository _systemEventRepository;
+        private readonly ISystemConnectorRepository _systemConnectorRepository;
+        private readonly ILogger<SystemConnectorService> _logger;
+
+        private readonly ISystemEventHandler _systemEventCommandHandler;
+
+        public SystemConnectorService(HttpClient httpClient, ISystemEventRepository systemEventRepository, ISystemConnectorRepository systemConnectorRepository, ILogger<SystemConnectorService> logger, ISystemEventHandler systemEventCommandHandler)
+        {
+            _httpClient = httpClient;
+            _systemEventRepository = systemEventRepository;
+            _systemConnectorRepository = systemConnectorRepository;
+            _logger = logger;
+            _systemEventCommandHandler = systemEventCommandHandler;
+        }
+
+
+        // Authenticate and get a token from the external system
+        public async Task<TokenResponse> AuthenticateAsync(string apiEndpoint, string authentication)
+        {
+            var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiEndpoint)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new
+                {
+                    apiKey = authentication // Correct field name according to your API
+                }), System.Text.Encoding.UTF8, "application/json-patch+json") // Correct the content type
+            };
+
+            // Send the request and get the response
+            var response = await _httpClient.SendAsync(requestMessage);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Failed to authenticate with external API. Status Code: {StatusCode}", response.StatusCode);
+                throw new HttpRequestException($"Failed to authenticate with external API. Status Code: {response.StatusCode}");
+            }
+
+            // Read the response data
+            var responseData = await response.Content.ReadAsStringAsync();
+            _logger.LogDebug($"Authentication Response Data: {responseData}");
+
+            // Deserialize the response
+            var tokenWrapper = JsonSerializer.Deserialize<TokenResponseWrapper>(responseData, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true // Allows for case-insensitive property matching
+            });
+
+            // Validate the response
+            if (tokenWrapper?.JsonWebToken == null || string.IsNullOrEmpty(tokenWrapper.JsonWebToken.AccessToken))
+            {
+                _logger.LogError("Authentication response does not contain a valid access token.");
+                throw new InvalidOperationException("Authentication response does not contain a valid access token.");
+            }
+
+            return tokenWrapper.JsonWebToken;
+        }
+
+        // Renew the token
+        public async Task<TokenResponse> RenewTokenAsync(string apiEndpoint, string currentToken)
+        {
+            var requestMessage = new HttpRequestMessage(HttpMethod.Post, $"{apiEndpoint}/renew")
+            {
+                Headers = { Authorization = new AuthenticationHeaderValue("Bearer", currentToken) }
+            };
+
+            var response = await _httpClient.SendAsync(requestMessage);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Failed to renew token with external API. Status Code: {StatusCode}", response.StatusCode);
+                throw new HttpRequestException("Failed to renew token with external API.");
+            }
+
+            var responseData = await response.Content.ReadAsStringAsync();
+            _logger.LogDebug($"Token Renewal Response Data: {responseData}");
+
+            var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(responseData, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+            if (tokenResponse == null || string.IsNullOrEmpty(tokenResponse.AccessToken))
+            {
+                _logger.LogError("Token renewal response does not contain a valid access token.");
+                throw new InvalidOperationException("Token renewal response does not contain a valid access token.");
+            }
+
+            return tokenResponse;
+        }
+
+        // Get data from the external system using the token
+        public async Task<string> GetDataAsync(string apiEndpoint, string token)
+        {
+            var requestMessage = new HttpRequestMessage(HttpMethod.Get, apiEndpoint);
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await _httpClient.SendAsync(requestMessage);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Failed to fetch data from external API. Status Code: {StatusCode}", response.StatusCode);
+                throw new HttpRequestException("Failed to fetch data from external API.");
+            }
+
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        // Fetch logs and store them in the database
+        // Fetch logs and store them in the database
+        public async Task FetchAndStoreLogsAsync(int systemConnectorId)
+        {
+            try
+            {
+                // Get SystemConnector details from repository
+                var systemConnector = await _systemConnectorRepository.GetByIdAsync(systemConnectorId);
+                if (systemConnector == null)
+                {
+                    throw new ArgumentException("Invalid SystemConnector ID");
+                }
+
+                // Authenticate and get the token
+                var tokenResponse = await AuthenticateAsync(systemConnector.ApiEndpoint, systemConnector.Authentication);
+                string token = tokenResponse.AccessToken;
+
+                // Get the latest CreatedDate or Id from the database to continue fetching from there
+                var latestEvent = await _systemEventRepository.GetLatestEventByApiEndpointIdAsync(systemConnectorId);
+                DateTime startDate = latestEvent?.CreatedDate ?? new DateTime(2024, 10, 1); // Default to 1st October if no records are present
+                int? lastFetchedId = latestEvent?.Id;
+
+                bool hasMoreData = true;
+
+                while (hasMoreData)
+                {
+                    // Prepare API endpoint with date filtering parameter
+                    string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate.ToString("yyyy-MM-ddTHH:mm:ss")}";
+                    if (lastFetchedId.HasValue)
+                    {
+                        collectionApiEndpoint += $"&lastId={lastFetchedId.Value}"; // Add lastId if available
+                    }
+
+                    // Fetch logs using the token
+                    var logsJson = await GetDataAsync(collectionApiEndpoint, token);
+
+                    // Deserialize logs JSON to List<SystemEvent>
+                    var systemEvents = JsonSerializer.Deserialize<List<SystemEvent>>(logsJson, new JsonSerializerOptions
+                    {
+                        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                        PropertyNameCaseInsensitive = true
+                    });
+
+                    // Check if any data was returned
+                    if (systemEvents == null || systemEvents.Count == 0)
+                    {
+                        _logger.LogDebug("No more data returned from API.");
+                        hasMoreData = false;
+                        continue;
+                    }
+
+                    // Set the ApiEndpointId for each event to associate it with the SystemConnector
+                    foreach (var systemEvent in systemEvents)
+                    {
+                        systemEvent.ApiEndpointId = systemConnectorId;
+                    }
+
+                    // Save SystemEvents using the repository in batches
+                    await SaveEventsInBatchesAsync(systemEvents);
+
+                    // Update startDate and lastFetchedId to the latest values
+                    startDate = systemEvents.Max(evt => evt.CreatedDate);
+                    lastFetchedId = systemEvents.Max(evt => evt.Id);
+
+                    // Wait for a few seconds before fetching the next batch to prevent rate limiting
+                    await Task.Delay(1000); // 2-second delay
+                }
+            }
+            catch (Exception ex)
+            {
+                // Log error using ILogger
+                _logger.LogError(ex, "Error during fetching and storing logs for SystemConnector ID: {SystemConnectorId}", systemConnectorId);
+                throw;
+            }
+        }
+
+
+        private async Task SaveEventsInBatchesAsync(List<SystemEvent> systemEvents, int batchSize = 300)
+        {
+            for (int i = 0; i < systemEvents.Count; i += batchSize)
+            {
+                var batch = systemEvents.Skip(i).Take(batchSize).ToList();
+                _logger.LogDebug("Saving batch starting from index {Index} with count {Count}", i, batch.Count);
+
+                foreach (var evt in batch)
+                {
+                    // Ensure that the Title is not null or empty
+                    if (string.IsNullOrEmpty(evt.Title))
+                    {
+                        evt.Title = "Unknown Title"; // Set a default title if it's missing
+                    }
+
+                    // Ensure Source has a value as well
+                    if (string.IsNullOrEmpty(evt.Source))
+                    {
+                        evt.Source = "Unknown Source";
+                    }
+
+                    _logger.LogDebug("Event to be saved: Title: {Title}, CreatedDate: {CreatedDate}, ApiEndpointId: {ApiEndpointId}", evt.Title, evt.CreatedDate, evt.ApiEndpointId);
+
+                    // Set CreatedDateLocal to the current local DateTime
+                    evt.CreatedDateLocal = DateTime.Now;
+
+                    // Check if the event already exists in the database using Id
+                    bool exists = await _systemEventRepository.ExistsByIdAsync(evt.Id);
+                    if (exists)
+                    {
+                        _logger.LogDebug("Skipping event as it already exists: Id: {Id}, CreatedDate: {CreatedDateLocal}", evt.Id, evt.CreatedDateLocal);
+                        continue;
+                    }
+
+                    try
+                    {
+                        var command = new SystemEventCommand
+                        {
+                            Id = evt.Id,
+                            Title = evt.Title,
+                            CreatedDate = evt.CreatedDate,
+                            CreatedDateLocal = evt.CreatedDateLocal, // Add the local time
+                            Description = evt.Description,
+                            Source = evt.Source,
+                            ReferenceId = evt.ReferenceId,
+                            ApiEndpointId = evt.ApiEndpointId,
+                            Type = evt.Type
+                        };
+
+                        // Call CreateAsync() to save the event and trigger SignalR notification
+                        await _systemEventCommandHandler.CreateAsync(command);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error while saving event with Id: {Id}, Title: {Title}, CreatedDate: {CreatedDate}, ApiEndpointId: {ApiEndpointId}", evt.Id, evt.Title, evt.CreatedDate, evt.ApiEndpointId);
+                        throw; // Stop the process and investigate the error
+                    }
+                }
+            }
+        }
+
+
+
+
+
+
+    }
+}

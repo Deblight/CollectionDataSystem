@@ -43,7 +43,7 @@ namespace ApplicationLogSystem.Queries.Users.GetAllUsers
                     description: $"All users were successfully retrieved. Count: {users?.Count() ?? 0}",
                     eventSource: "GetAllUsersQueryHandler",
                     successStatusKey: "OK",
-                    category: 1,
+                   category: Log.LogCategory.Event,
                     stackTrace: null,
                     responseTime: responseTime
                 ).Wait();

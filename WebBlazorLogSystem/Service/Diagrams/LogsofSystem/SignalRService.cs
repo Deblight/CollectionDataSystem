@@ -15,25 +15,35 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             _navigationManager = navigationManager;
         }
 
-        public async Task InitializeSignalRConnection()
+        public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
+
+        public async Task<bool> InitializeSignalRConnection()
         {
             try
             {
                 if (_hubConnection == null)
                 {
                     _hubConnection = new HubConnectionBuilder()
-                        .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))  // Use plain URL without token
+                        .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))
                         .Build();
+                }
 
+                if (_hubConnection.State == HubConnectionState.Disconnected)
+                {
                     await _hubConnection.StartAsync();
                     Console.WriteLine("SignalR connection started successfully.");
                 }
+
+                return _hubConnection.State == HubConnectionState.Connected;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error initializing SignalR connection: {ex.Message}");
+                return false;
             }
         }
+
+
 
         public async Task StopSignalRConnection()
         {
@@ -64,6 +74,21 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                 Console.WriteLine($"Error subscribing to log updates: {ex.Message}");
             }
         }
+
+        public void OnReceiveSystemEventUpdate(Action<SystemEventWeb> eventUpdateHandler)
+        {
+            if (_hubConnection != null && _hubConnection.State == HubConnectionState.Connected)
+            {
+                _hubConnection.On<SystemEventWeb>("ReceiveSystemEventUpdate", eventUpdateHandler);
+                Console.WriteLine("Subscribed to system event updates.");
+            }
+            else
+            {
+                Console.WriteLine("Error: SignalR connection is not established.");
+            }
+        }
+
     }
+
 
 }

@@ -1,6 +1,7 @@
 ﻿using ApplicationLogSystem.Command.Users.Interface;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.Interface;
+using DomainLogSystem.Models;
 using System;
 using System.Diagnostics; // For Stopwatch
 
@@ -40,7 +41,7 @@ namespace ApplicationLogSystem.Command.Users.Logout
                     description: $"User {user.Username} logged out successfully.",
                     eventSource: "LogoutCommandHandler",
                     successStatusKey: "OK",
-                    category: 1, // Event category
+                    category: Log.LogCategory.Event, // Event category
                     stackTrace: null,
                     responseTime: responseTime
                 ).Wait();

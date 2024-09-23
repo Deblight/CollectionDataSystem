@@ -44,7 +44,7 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetAllLog
                     description: $"Successfully retrieved {logs?.Count() ?? 0} logs.",
                     eventSource: "GetAllLogsQueryHandler",
                     successStatusKey: "OK",
-                    category: 1,
+                    category: Log.LogCategory.Event,
                     responseTime: responseTime
                 );
 

@@ -1,6 +1,7 @@
 ﻿using ApplicationLogSystem.Command.LogofOwnSystem.CreateLog;
 using ApplicationLogSystem.Command.LogofOwnSystem.Interface;
 using ApplicationLogSystem.Services.Interface;
+using DomainLogSystem.Models; // Include LogCategory from Log class
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -73,7 +74,7 @@ namespace ApplicationLogSystem.Services
         {
             int errorCode;
             string errorDescription;
-            int category;
+            Log.LogCategory category;
 
             if (ExceptionToStatusCodeMap.TryGetValue(ex.GetType(), out var statusCode))
             {
@@ -82,18 +83,20 @@ namespace ApplicationLogSystem.Services
 
                 if (eventSource.Contains("Get") || statusCode >= HttpStatusCode.InternalServerError)
                 {
-                    category = 3; // Error
+                    category = Log.LogCategory.Error;
                 }
                 else
                 {
-                    category = (statusCode == HttpStatusCode.BadRequest || statusCode == HttpStatusCode.RequestTimeout || statusCode == HttpStatusCode.NotFound) ? 2 : 3;
+                    category = (statusCode == HttpStatusCode.BadRequest || statusCode == HttpStatusCode.RequestTimeout || statusCode == HttpStatusCode.NotFound)
+                        ? Log.LogCategory.Warning
+                        : Log.LogCategory.Error;
                 }
             }
             else
             {
                 errorCode = 0;
                 errorDescription = "Exception Error: " + ex.Message;
-                category = 3; // Default to "Error"
+                category = Log.LogCategory.Error; // Default to "Error"
             }
 
             // Gather the full stack trace, including inner exceptions
@@ -114,6 +117,7 @@ namespace ApplicationLogSystem.Services
                 category: category,
                 responseTime: responseTime
             );
+
 
             await _createLogHandler.HandleAsync(command);
         }

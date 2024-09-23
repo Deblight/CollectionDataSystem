@@ -47,7 +47,7 @@ namespace ApplicationLogSystem.Command.Users.DeleteUser
                     description: $"User {user.Username} was successfully deleted.",
                     eventSource: "DeleteUserCommandHandler",
                     successStatusKey: "OK", // Bruger statuskoden for en succesfuld sletning
-                    category: 1, // Event category
+                    category: Log.LogCategory.Event, // Event category
                     responseTime: responseTime
                 ).Wait();
             }

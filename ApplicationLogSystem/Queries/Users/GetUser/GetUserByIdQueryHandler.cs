@@ -48,7 +48,7 @@ namespace ApplicationLogSystem.Queries.Users.GetUser
                     description: $"User {user.Username} (ID: {user.UserId}) was successfully retrieved.",
                     eventSource: "GetUserByIdQueryHandler",
                     successStatusKey: "OK",
-                    category: 1,
+                    category: Log.LogCategory.Event,
                     stackTrace: null,
                     responseTime: responseTime
                 ).Wait();

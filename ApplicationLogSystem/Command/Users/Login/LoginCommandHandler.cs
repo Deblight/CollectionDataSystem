@@ -73,7 +73,7 @@ namespace ApplicationLogSystem.Command.Users.Login
                     description: $"User {user.Username} logged in successfully.",
                     eventSource: "LoginCommandHandler",
                     successStatusKey: "OK",
-                    category: 1, // Event category
+                     category: Log.LogCategory.Event, // Event category
                     stackTrace: null,
                     responseTime: responseTime
                 ).Wait();

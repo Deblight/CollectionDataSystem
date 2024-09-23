@@ -1,0 +1,354 @@
+﻿@page "/dangrafs"
+@attribute [Authorize]
+@inject ISystemEventService SystemEventService
+@inject IJSRuntime JS
+@inject ISignalRService SignalRService
+
+<h3>DanGrafs - Add Multiple Charts</h3>
+<link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
+<script src="OwnJS/SystemEventChart.js"></script>
+
+<div class="col-md-6">
+    <button class="btn btn-primary" @onclick="AddLineChart">Add Line Chart</button>
+    <button class="btn btn-primary" @onclick="AddPillarChart">Add Bar Chart</button>
+    <button class="btn btn-primary" @onclick="AddPieChart">Add Pie Chart</button>
+</div>
+
+<div class="row">
+    @if (charts.Any())
+    {
+        <div class="row">
+            @foreach (var chart in charts)
+            {
+                <div class="col-md-4">
+                    <div class="chart-container">
+                        <h4>@chart.Title</h4>
+
+                        <div>
+                            <label>Select Mode:</label>
+                            <select value="@chart.Mode" @onchange="@(async (e) => await OnModeChange(chart, e))" class="form-control" style="width: 50%;">
+                                <option value="Custom">Custom</option>
+                                <option value="Semi">Semi</option>
+                                <option value="Live">Live</option>
+                            </select>
+                        </div>
+
+                        @if (chart.Mode == "Custom")
+                        {
+                            <div>
+                                <label>Start Date:</label>
+                                <input type="date" @bind="chart.StartDate" class="form-control" style="width: 50%;" />
+                                <label>End Date:</label>
+                                <input type="date" @bind="chart.EndDate" class="form-control" style="width: 50%;" />
+                                <button class="btn btn-success" @onclick="@(async () => await UpdateCustomChart(chart))" style="margin-top: 10px;">Update Chart</button>
+                            </div>
+                        }
+
+                        <canvas id="@chart.ChartId" width="400" height="300"></canvas>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteChart(chart)" style="margin-top: 10px;">Delete Chart</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<SystemEventChart> charts = new();
+    private int chartCounter = 0;
+    private Dictionary<string, Timer> semiModeTimers = new();
+
+    private void AddLineChart() => AddChart("Line Chart", "line", "LineChartCanvas" + chartCounter);
+    private void AddPillarChart() => AddChart("Bar Chart", "bar", "PillarChartCanvas" + chartCounter);
+    private void AddPieChart() => AddChart("Pie Chart", "pie", "PieChartCanvas" + chartCounter);
+
+    private void AddChart(string title, string chartType, string chartId)
+    {
+        var newChart = new SystemEventChart
+            {
+                Title = title,
+                ChartId = chartId,
+                StartDate = DateTime.Now.AddDays(-2),
+                EndDate = DateTime.Now,
+                Mode = "Custom",
+                ChartType = chartType,
+                SemiInterval = "5"
+            };
+
+        charts.Add(newChart);
+        chartCounter++;
+        InitializeChart(newChart);
+    }
+
+    private async Task InitializeChart(SystemEventChart chart)
+    {
+        await SignalRService.InitializeSignalRConnection();
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(200);
+
+        switch (chart.Mode)
+        {
+            case "Custom":
+                await LoadSystemEventStatistics(chart);
+                break;
+
+            case "Semi":
+                StartSemiMode(chart);
+                break;
+
+            case "Live":
+                await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, new string[] { }, new int[] { }, new int[] { }, new int[] { });
+                SignalRService.OnReceiveSystemEventUpdate(async (systemEvent) =>
+                {
+                    if (chart.Mode == "Live")
+                    {
+                        string newLabel = systemEvent.CreatedDateLocal.ToLocalTime().ToString("HH:mm:ss");
+
+                        int eventCount = systemEvent.Type == SystemEvent.SystemEventCategory.Event ? 1 : 0;
+                        int warningCount = systemEvent.Type == SystemEvent.SystemEventCategory.Warning ? 1 : 0;
+                        int errorCount = systemEvent.Type == SystemEvent.SystemEventCategory.Error ? 1 : 0;
+
+                        await JS.InvokeVoidAsync("updateChart", chart.ChartId, newLabel, eventCount, warningCount, errorCount);
+                    }
+                });
+                break;
+        }
+    }
+
+    private async Task LoadSystemEventStatistics(SystemEventChart chart)
+    {
+        try
+        {
+            var systemEvents = await SystemEventService.GetSystemEvents(chart.StartDate, chart.EndDate);
+
+            if (systemEvents != null && systemEvents.Any())
+            {
+                var groupedData = GroupSystemEventsByType(systemEvents, chart.Mode, useCreatedDateLocal: true);
+
+                var labels = groupedData.Select(g => g.Key).ToArray();
+                var eventData = groupedData.Select(g => g.EventCount).ToArray();
+                var warningData = groupedData.Select(g => g.WarningCount).ToArray();
+                var errorData = groupedData.Select(g => g.ErrorCount).ToArray();
+
+                await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, labels, eventData, warningData, errorData);
+            }
+            else
+            {
+                Console.WriteLine("No system events found for the selected date range.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching system event data: {ex.Message}");
+        }
+    }
+
+    private async Task UpdateCustomChart(SystemEventChart chart)
+    {
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+        await LoadSystemEventStatistics(chart);
+    }
+
+    private IEnumerable<TimeGroup> GroupSystemEventsByType(List<SystemEventWeb> events, string mode, bool useCreatedDateLocal = false)
+    {
+        var eventTimeField = useCreatedDateLocal ? events.Select(e => e.CreatedDateLocal) : events.Select(e => e.CreatedDate);
+
+        if (!eventTimeField.Any() || eventTimeField.All(e => e == null))
+        {
+            throw new InvalidOperationException("No valid dates found to group events.");
+        }
+
+        double dateRange = (eventTimeField.Max() - eventTimeField.Min()).TotalDays;
+
+        if (dateRange < 1)
+        {
+            return events.GroupBy(e => useCreatedDateLocal ? e.CreatedDateLocal.Hour : e.CreatedDate.Hour)
+                .Select(g => new TimeGroup
+                    {
+                        Key = $"{g.Key}:00",
+                        EventCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Event),
+                        WarningCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Warning),
+                        ErrorCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Error)
+                    });
+        }
+        else if (dateRange <= 3)
+        {
+            return events.GroupBy(e => new
+            {
+                Date = useCreatedDateLocal ? e.CreatedDateLocal.Date : e.CreatedDate.Date,
+                Period = (useCreatedDateLocal ? e.CreatedDateLocal.Hour : e.CreatedDate.Hour) < 12 ? "AM" : "PM"
+            })
+            .Select(g => new TimeGroup
+                {
+                    Key = $"{g.Key.Date:yyyy-MM-dd} {g.Key.Period}",
+                    EventCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Event),
+                    WarningCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Warning),
+                    ErrorCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Error)
+                });
+        }
+        else
+        {
+            return events.GroupBy(e => (useCreatedDateLocal ? e.CreatedDateLocal : e.CreatedDate).ToString("yyyy-MM-dd"))
+                .Select(g => new TimeGroup
+                    {
+                        Key = g.Key,
+                        EventCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Event),
+                        WarningCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Warning),
+                        ErrorCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Error)
+                    });
+        }
+    }
+
+    private async Task OnModeChange(SystemEventChart chart, ChangeEventArgs e)
+    {
+        chart.Mode = e.Value.ToString();
+        await JS.InvokeVoidAsync("clearChart", chart.ChartId);
+
+        if (chart.Mode == "Live")
+        {
+            chart.StartDate = DateTime.Now;
+            chart.EndDate = DateTime.Now;
+            await InitializeChart(chart);
+        }
+        else if (chart.Mode == "Custom")
+        {
+            await LoadSystemEventStatistics(chart);
+        }
+        else if (chart.Mode == "Semi")
+        {
+            string selectedInterval = await JS.InvokeAsync<string>("prompt", "Please select an interval in minutes (1, 5, or 10):", "5");
+
+            if (selectedInterval == "1" || selectedInterval == "5" || selectedInterval == "10")
+            {
+                chart.SemiInterval = selectedInterval;
+                StartSemiMode(chart);
+            }
+            else
+            {
+                Console.WriteLine("Invalid interval selected. Semi mode will not start.");
+            }
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+    private void StartSemiMode(SystemEventChart chart)
+    {
+        if (semiModeTimers.ContainsKey(chart.ChartId))
+        {
+            semiModeTimers[chart.ChartId]?.Dispose();
+        }
+
+        int intervalInMinutes = int.Parse(chart.SemiInterval);
+        int maxDataPoints = (intervalInMinutes == 1) ? 10 : (intervalInMinutes == 5) ? 6 : (intervalInMinutes == 10) ? 6 : 10;
+
+        DateTime endDate = DateTime.UtcNow;
+        DateTime startDate = endDate.AddMinutes(-intervalInMinutes * maxDataPoints);
+
+        chart.StartDate = startDate;
+        chart.EndDate = endDate;
+
+        int eventCount = 0;
+        int warningCount = 0;
+        int errorCount = 0;
+
+        // Load initial data and start the timer for updates
+        LoadInitialSemiModeData(chart).ContinueWith(async _ =>
+        {
+            var timer = new Timer(async _ =>
+            {
+                string newLabel = DateTime.Now.ToString("HH:mm");
+
+                // Call the JavaScript method to update the chart and discard old data points
+                await JS.InvokeVoidAsync("updateChart", chart.ChartId, newLabel, eventCount, warningCount, errorCount, maxDataPoints);
+
+                eventCount = 0;
+                warningCount = 0;
+                errorCount = 0;
+
+            }, null, GetNextIntervalDelay(intervalInMinutes), TimeSpan.FromMinutes(intervalInMinutes));
+
+            semiModeTimers[chart.ChartId] = timer;
+        });
+
+        // Handle updates from SignalR
+        SignalRService.OnReceiveSystemEventUpdate((systemEvent) =>
+        {
+            if (chart.Mode == "Semi")
+            {
+                eventCount += systemEvent.Type == SystemEvent.SystemEventCategory.Event ? 1 : 0;
+                warningCount += systemEvent.Type == SystemEvent.SystemEventCategory.Warning ? 1 : 0;
+                errorCount += systemEvent.Type == SystemEvent.SystemEventCategory.Error ? 1 : 0;
+            }
+        });
+    }
+
+
+
+    // Method to trim chart data points
+    private void TrimChartData(SystemEventChart chart, int maxDataPoints)
+    {
+        if (chart.Labels.Count > maxDataPoints)
+        {
+            // Remove excess labels and corresponding data points for events, warnings, and errors
+            chart.Labels.RemoveAt(0);  // Remove the oldest label
+            chart.EventData.RemoveAt(0);  // Remove the oldest event count
+            chart.WarningData.RemoveAt(0);  // Remove the oldest warning count
+            chart.ErrorData.RemoveAt(0);  // Remove the oldest error count
+        }
+    }
+
+
+
+    private TimeSpan GetNextIntervalDelay(int intervalInMinutes)
+    {
+        DateTime now = DateTime.UtcNow;
+        int minutesToNextInterval = intervalInMinutes - (now.Minute % intervalInMinutes);
+        return TimeSpan.FromMinutes(minutesToNextInterval) - TimeSpan.FromSeconds(now.Second);
+    }
+
+    private async Task LoadInitialSemiModeData(SystemEventChart chart)
+    {
+        var systemEvents = await SystemEventService.GetSystemEvents(chart.StartDate, chart.EndDate);
+
+        if (systemEvents != null && systemEvents.Any())
+        {
+            int intervalInMinutes = int.Parse(chart.SemiInterval);
+            int maxDataPoints = (intervalInMinutes == 1) ? 10 : (intervalInMinutes == 5) ? 6 : 6;
+
+            var groupedData = systemEvents
+                .GroupBy(e => new DateTime(e.CreatedDateLocal.Year, e.CreatedDateLocal.Month, e.CreatedDateLocal.Day, e.CreatedDateLocal.Hour, (e.CreatedDateLocal.Minute / intervalInMinutes) * intervalInMinutes, 0))
+                .Select(g => new TimeGroup
+                    {
+                        Key = g.Key.ToString("HH:mm"),
+                        EventCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Event),
+                        WarningCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Warning),
+                        ErrorCount = g.Count(e => e.Type == SystemEvent.SystemEventCategory.Error)
+                    }).ToList();
+
+            // Trim the grouped data to maxDataPoints
+            if (groupedData.Count > maxDataPoints)
+            {
+                groupedData = groupedData.TakeLast(maxDataPoints).ToList();
+            }
+
+            var labels = groupedData.Select(g => g.Key).ToArray();
+            var eventData = groupedData.Select(g => g.EventCount).ToArray();
+            var warningData = groupedData.Select(g => g.WarningCount).ToArray();
+            var errorData = groupedData.Select(g => g.ErrorCount).ToArray();
+
+            // Initialize the chart with the trimmed data
+            await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId, labels, eventData, warningData, errorData);
+        }
+        else
+        {
+            Console.WriteLine("No system events found for the selected interval.");
+        }
+    }
+
+
+    private void DeleteChart(SystemEventChart chart)
+    {
+        JS.InvokeVoidAsync("clearChart", chart.ChartId);
+        charts.Remove(chart);
+    }
+}

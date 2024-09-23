@@ -20,5 +20,22 @@ namespace InfrastructureLogSystem.SignalR
             await _logHubContext.Clients.All.SendAsync("ReceiveLogUpdate", log);
         }
 
+
+        public async Task NotifySystemEventCreatedAsync(SystemEvent systemEvent)
+        {
+            try
+            {
+                Console.WriteLine($"Sending SignalR notification for SystemEventId: {systemEvent.SystemEventId}");
+                await _logHubContext.Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEvent);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error sending SignalR notification: {ex.Message}");
+            }
+        }
+
+
+
+
     }
 }

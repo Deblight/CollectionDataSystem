@@ -49,7 +49,7 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetLog
                         description: $"Failed to retrieve log with ID {query.LogId}.",
                         eventSource: "GetLogQueryHandler",
                         successStatusKey: "NotFound", // Du kan definere en passende status i SuccessStatusCodeMap
-                        category: 1,
+                        category: Log.LogCategory.Event,
                         responseTime: responseTime
                     );
 
@@ -62,7 +62,7 @@ namespace ApplicationLogSystem.Queries.LogofOwnSystem.GetLog
                     description: $"Successfully retrieved log with ID {query.LogId}.",
                     eventSource: "GetLogQueryHandler",
                     successStatusKey: "OK",
-                    category: 1,
+                    category: Log.LogCategory.Event,
                     responseTime: responseTime
                 );
 

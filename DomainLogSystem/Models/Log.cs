@@ -14,9 +14,18 @@ namespace DomainLogSystem.Models
         public DateTime CreatedDate { get; set; }
         public string EventSource { get; set; }
         public int ErrorCode { get; set; }// Type -> ErrorCode
-        public int Category { get; set; } // string -> int
+        public LogCategory Category { get; set; }
         public string StackTrace { get; set; }
         public double ResponseTime { get; set; }
+
+
+
+        public enum LogCategory
+        {
+            Event = 1,
+            Warning = 2,
+            Error = 3
+        }
     }
 
 }

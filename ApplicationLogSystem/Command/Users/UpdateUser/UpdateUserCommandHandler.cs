@@ -75,7 +75,7 @@ namespace ApplicationLogSystem.Command.Users.UpdateUser
                     description: $"User {user.Username} was successfully updated.",
                     eventSource: "UpdateUserCommandHandler",
                     successStatusKey: "OK", // Bruger statuskoden for en succesfuld opdatering
-                    category: 1, // Event category
+                    category: Log.LogCategory.Event, // Event category
                     stackTrace: null,
                     responseTime: responseTime
                 ).Wait();

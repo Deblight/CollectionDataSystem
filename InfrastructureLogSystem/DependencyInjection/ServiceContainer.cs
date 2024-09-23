@@ -7,7 +7,7 @@ using InfrastructureLogSystem.Repository;
 using ApplicationLogSystem.Command.Users.CreateUser;
 using ApplicationLogSystem.Command.Users.UpdateUser;
 using ApplicationLogSystem.Command.Users.DeleteUser;
-using ApplicationLogSystem.Command.Users.Login; // Tilføj dette for at inkludere LoginCommand
+using ApplicationLogSystem.Command.Users.Login;
 using ApplicationLogSystem.Queries.Users.GetAllUsers;
 using ApplicationLogSystem.Queries.Users.GetUser;
 using ApplicationLogSystem.Command.Users.Interface;
@@ -25,6 +25,22 @@ using ApplicationLogSystem.Services;
 using System.Net.Http;
 using ApplicationLogSystem.Command.Users.Logout;
 using Microsoft.AspNetCore.Components.Authorization;
+using ApplicationLogSystem.Queries.ChartConfigurations.Interface;
+using ApplicationLogSystem.Command.ChartConfigurations.CreateChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.Interface;
+using ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfiguration;
+using ApplicationLogSystem.Queries.ChartConfigurations.GetChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.DeleteChartConfiguration;
+using ApplicationLogSystem.Command.ChartConfigurations.UpdateChartConfiguration;
+using ApplicationLogSystem.Command.SystemConnectors.Interface;
+using ApplicationLogSystem.Command.SystemConnectors.SystemConnectorCommand;
+using ApplicationLogSystem.Queries.SystemConnector.Interface;
+using ApplicationLogSystem.Queries.SystemConnector.SystemConnectorQueries;
+using ApplicationLogSystem.Command.SystemEvents.Interface;
+using ApplicationLogSystem.Command.SystemEvents.SystemEventCommands;
+using ApplicationLogSystem.Queries.SystemEvents.Interface;
+using ApplicationLogSystem.Queries.SystemEvents.SystemEventQueries;
+using ApplicationLogSystem.Command.SystemEvents;
 
 namespace InfrastructureLogSystem.DependencyInjection
 {
@@ -32,47 +48,67 @@ namespace InfrastructureLogSystem.DependencyInjection
     {
         public static void AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
         {
-            // Registrer DbContext
+            // Register DbContext
             services.AddDbContext<DBContextModels>(options =>
                 options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"),
                     sqlOptions => sqlOptions.MigrationsAssembly("InfrastructureLogSystem")));
 
-            // Registrer HttpClient for API-kald
+            // Register HttpClient for API calls
             services.AddHttpClient<ILogRepository, LogRepository>();
 
-            // Registrer JwtSettings
+            // Register JwtSettings
             services.Configure<JwtSettings>(configuration.GetSection("JwtSettings"));
 
-            // Registrer repository
+            // Register repositories
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<ILogRepository, LogRepository>();
+            services.AddScoped<IChartConfigurationRepository, ChartConfigurationRepository>();
+            services.AddScoped<ISystemConnectorRepository, SystemConnectorRepository>();
+            services.AddScoped<ISystemEventRepository, SystemEventRepository>(); // Register SystemEvent repository
 
-            // Registrer command handlers
+            // Register command handlers
             services.AddScoped<ICreateUserHandler, CreateUserCommandHandler>();
             services.AddScoped<IUpdateUserHandler, UpdateUserCommandHandler>();
             services.AddScoped<IDeleteUserHandler, DeleteUserCommandHandler>();
             services.AddScoped<ILoginHandler, LoginCommandHandler>();
             services.AddScoped<ILogoutHandler, LogoutCommandHandler>();
-            // Registrer query handlers
+
+            // Register query handlers
             services.AddScoped<IGetAllUsersHandler, GetAllUsersQueryHandler>();
             services.AddScoped<IGetUserHandler, GetUserByIdQueryHandler>();
             services.AddScoped<IGetUserCreationStatisticsHandler, GetUserCreationStatisticsQueryHandler>();
 
+            // Register Chart Configuration Handlers
+            services.AddScoped<ICreateChartConfigurationHandler, CreateChartConfigurationCommandHandler>();
+            services.AddScoped<IUpdateChartConfigurationHandler, UpdateChartConfigurationCommandHandler>();
+            services.AddScoped<IDeleteChartConfigurationHandler, DeleteChartConfigurationCommandHandler>();
+            services.AddScoped<IGetChartConfigurationHandler, GetChartConfigurationCommandHandler>();
+            services.AddScoped<IGetAllChartConfigurationsHandler, GetAllChartConfigurationsCommandHandler>();
+
+            // Register Log Handlers
             services.AddScoped<ICreateLogHandler<CreateLogCommand, int>, CreateLogCommandHandler>();
             services.AddScoped<IErrorandWarningLoggingService, ErrorandWarningLoggingService>();
             services.AddScoped<IEventLoggingService, EventLoggingService>();
 
-            // Registrer Log query handlers
+            // Register Log query handlers
             services.AddScoped<IGetAllLogsQueryHandler<IEnumerable<Log>>, GetAllLogsQueryHandler>();
             services.AddScoped<IGetLogQueryHandler<GetLogQuery, Log>, GetLogQueryHandler>();
             services.AddScoped<ISomeDatabaseService, SomeDatabaseService>();
 
+            // Register System Connector Handlers
+            services.AddScoped<ISystemConnectorHandler, SystemConnectorCommandHandler>();
+            services.AddScoped<ISystemConnectorQuery, SystemConnectorQueryHandler>();
+
+            // Register System Event Handlers
+            services.AddScoped<ISystemEventHandler, SystemEventCommandHandler>(); // Register command handler
+            services.AddScoped<ISystemEventQuery, SystemEventQueryHandler>(); // Register query handler
+
+            // Register Services
+            services.AddScoped<ISystemConnectorService, SystemConnectorService>();
+
             // SignalR
             services.AddScoped<INotificationService, SignalRNotificationService>();
 
-
-
         }
     }
-
 }
