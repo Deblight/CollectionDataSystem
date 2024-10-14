@@ -1,4 +1,4 @@
-﻿@attribute [Authorize] // Kræver autorisation for at bruge MainLayout
+﻿@attribute [Authorize] // Requires authorization for MainLayout
 
 @using WebBlazorLogSystem.Service
 @inherits LayoutComponentBase
@@ -8,41 +8,98 @@
 @using System.Security.Claims
 @using System.Threading
 
-<div class="page" @onmousemove="ResetInactivityTimer" @onkeydown="ResetInactivityTimer" @onclick="ResetInactivityTimer">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
 
-    <main>
-        <div class="top-row px-4">
-            <div class="left-section">
-                @if (isAuthenticated)
-                {
-                    <div class="user-info">
-                        <span>Welcome, @userEmail</span>
-                        <button class="btn btn-warning" @onclick="Logout">Logout</button>
-                    </div>
-                }
-            </div>
-            <div class="right-section">
-                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-            </div>
+<link href="css/SiteCss/FrontVisuels.css" rel="stylesheet" />
+<script src="OwnJS/DarkMode.js"></script>
+<!-- Navbar at the top with sky blue background -->
+<nav class="navbar navbar-expand-lg fixed-top" style="background-color: #29c5d6;">
+    <div class="container-fluid d-flex align-items-center">
+        <!-- Version Box -->
+      
+
+        <!-- Logo or Brand -->
+        <a class="navbar-brand text-white ms-3" href="/">DanLogSystem</a>
+
+        <!-- Navbar toggler for smaller screens -->
+        <button title="Navigation menu" class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <!-- Navbar links -->
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item px-2">
+                    <NavLink class="nav-link btn btn-outline-secondary rounded" href="/danAnalyst">DanAnalyst</NavLink>
+                </li>
+                <li class="nav-item px-2">
+                    <NavLink class="nav-link btn btn-outline-secondary rounded" href="/logstatistics">Logstatistics</NavLink>
+                </li>
+                <li class="nav-item px-2">
+                    <NavLink class="nav-link btn btn-outline-secondary rounded" href="/logdataview">DataView</NavLink>
+                </li>
+                <li class="nav-item px-2">
+                    <NavLink class="nav-link btn btn-outline-secondary rounded" href="/dangrafs">DanGraf</NavLink>
+                </li>
+            </ul>
+
+            <!-- Right-aligned Indstillinger dropdown and Logout button -->
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item dropdown px-2">
+                    <a class="nav-link dropdown-toggle btn btn-outline-secondary rounded" href="#" id="settingsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Indstillinger
+                    </a>
+                    <ul class="dropdown-menu" aria-labelledby="settingsDropdown">
+                        <li>
+                            <NavLink class="dropdown-item" href="/userstatistics">User Statistics</NavLink>
+                        </li>
+                        <li>
+                            <NavLink class="dropdown-item" href="/AddUser">AddUser</NavLink>
+                        </li>
+                        <li>
+                            <!-- Dark Mode Toggle Button -->
+                            <button class="dropdown-item" id="darkModeToggle">Dark Mode</button>
+                        </li>
+                    </ul>
+                </li>
+
+
+                <li class="nav-item">
+                    <button class="btn" style="background-color: #f81507; color: white;" @onclick="Logout">Logout</button>
+                </li>
+            </ul>
         </div>
+    </div>
+</nav>
 
+
+
+
+<!-- Main content area with offset to account for fixed navbar -->
+<div class="container-fluid" style="padding-top: 70px;">
+    <main>
         <article class="content px-4">
-            
             @Body
         </article>
     </main>
 </div>
 
-<div>@($"Is Authenticated: {isAuthenticated}")</div>
+<!-- Footer with navy blue background -->
+<footer class="footer fixed-bottom" style="background-color:#35a1ca;">
+    <div class="container-fluid d-flex justify-content-between align-items-center py-1">
+        <small>Version 1.1</small>
+        <!-- Welcome Message on the left -->
+        <small>Welcome @userEmail</small>
+
+        <!-- Is Authenticated message on the right -->
+        <small>@($"Is Authenticated: {isAuthenticated}")</small>
+    </div>
+</footer>
 
 @code {
     private bool isAuthenticated;
     private string? userEmail;
     private Timer? _inactivityTimer;
-    private readonly TimeSpan _timeoutPeriod = TimeSpan.FromMinutes(10); // Inaktivitet timeout periode
+    private readonly TimeSpan _timeoutPeriod = TimeSpan.FromMinutes(10); // Inactivity timeout period
 
     protected override async Task OnInitializedAsync()
     {
@@ -60,14 +117,12 @@
 
     private void StartInactivityTimer()
     {
-        // Start eller genstart inaktivitetstimeren
         _inactivityTimer?.Dispose();
         _inactivityTimer = new Timer(LogoutDueToInactivity, null, _timeoutPeriod, Timeout.InfiniteTimeSpan);
     }
 
     private void ResetInactivityTimer()
     {
-        // Nulstil timeren, hvis der er brugeraktivitet
         _inactivityTimer?.Change(_timeoutPeriod, Timeout.InfiniteTimeSpan);
     }
 

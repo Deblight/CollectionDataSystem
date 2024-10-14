@@ -1,8 +1,42 @@
 ﻿@page "/"
 @attribute [Authorize]
+@inject IJSRuntime JS
 
 <PageTitle>Home</PageTitle>
 
-<h1>Hello, world!</h1>
+<!-- Centered "Welcome" text -->
+<div class="container text-center my-5">
+    <h1>Welcome</h1>
+</div>
 
-Welcome to your new app.
+<!-- Charts section -->
+<div class="container">
+    <div class="row">
+        <div class="col-md-4">
+            <canvas id="barChart"></canvas>
+        </div>
+        <div class="col-md-4">
+            <canvas id="pieChart"></canvas>
+        </div>
+        <div class="col-md-4">
+            <canvas id="lineChart"></canvas> <!-- Line Chart -->
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadChartsAsync();
+        }
+    }
+
+    private async Task LoadChartsAsync()
+    {
+        await JS.InvokeVoidAsync("loadBarChart");
+        await JS.InvokeVoidAsync("loadPieChart");
+        await JS.InvokeVoidAsync("loadLineChart"); // Invoke the Line Chart script
+    }
+}
