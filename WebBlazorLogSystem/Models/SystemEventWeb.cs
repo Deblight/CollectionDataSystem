@@ -15,5 +15,6 @@ namespace WebBlazorLogSystem.Models
         public int ReferenceId { get; set; }
         public int ApiEndpointId { get; set; }
         public SystemEvent.SystemEventCategory Type { get; set; }
+
     }
 }

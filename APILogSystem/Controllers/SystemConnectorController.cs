@@ -188,6 +188,36 @@ namespace WebApiLogSystem.Controllers
             }
         }
 
+        // POST: api/SystemConnector/FetchAndStoreLogs
+        [HttpPost("FetchAndStoreLogs")]
+        public async Task<IActionResult> FetchAndStoreLogs([FromBody] List<int> systemConnectorIds)
+        {
+            if (systemConnectorIds == null || systemConnectorIds.Count == 0)
+            {
+                return BadRequest("No SystemConnector IDs provided.");
+            }
+
+            try
+            {
+                await _systemConnectorService.FetchAndStoreLogsAsync(systemConnectorIds);
+                return Ok("Logs fetched and stored successfully for the specified connectors.");
+            }
+            catch (ArgumentException ex)
+            {
+                _logger.LogWarning(ex, "Invalid SystemConnector IDs: {SystemConnectorIds}", systemConnectorIds);
+                return BadRequest($"Invalid SystemConnector IDs: {ex.Message}");
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "Failed to fetch logs from the external system for provided SystemConnector IDs.");
+                return StatusCode(502, $"Failed to fetch logs from the external system: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unhandled error during fetching and storing logs for SystemConnector IDs.");
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
 
         // POST: api/SystemConnector/FetchAndStoreLogs/{id}
         [HttpPost("FetchAndStoreLogs/{id}")]

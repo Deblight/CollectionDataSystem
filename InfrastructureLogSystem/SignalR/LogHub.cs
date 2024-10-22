@@ -1,20 +1,25 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using DomainLogSystem.Models;
 using System.Threading.Tasks;
-
+using ApplicationLogSystem.Services.ServiceModel;
+using ApplicationLogSystem.Services.Interface;
 namespace InfrastructureLogSystem.SignalR
 {
     public class LogHub : Hub
     {
-        // Method to send updates to clients
+        private readonly ISystemEventPollingService _pollingService;
+
+        // Method to send log updates to clients
         public async Task SendLogUpdate(Log log)
         {
             await Clients.All.SendAsync("ReceiveLogUpdate", log);
         }
 
-        public async Task SendSystemEventUpdate(SystemEvent systemEvent)
+        // Method to send system event updates to clients using SystemSignalRDTO
+        public async Task SendSystemEventUpdate(SystemSignalRDTO systemEventUpdate)
         {
-            await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEvent);
+            Console.WriteLine($"Sending system event update: {systemEventUpdate.SystemEventId}, Type: {systemEventUpdate.Type}");
+            await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEventUpdate);
         }
 
 
@@ -35,25 +40,28 @@ namespace InfrastructureLogSystem.SignalR
             await base.OnDisconnectedAsync(exception);
         }
 
-        // Test code in LogHub to simulate sending an update
+        // Test code in LogHub to simulate sending a test event update using SystemSignalRDTO
         public async Task TestSendSystemEventUpdate()
         {
-            var testEvent = new SystemEvent
+            var testEvent = new SystemSignalRDTO
             {
-
                 SystemEventId = 9999,
-                Title = "Test Event",
-                CreatedDate = DateTime.UtcNow,
-                Source = "TestSource",
-                Type = SystemEvent.SystemEventCategory.Event,
-                Description = "This is a test event",
-                ReferenceId = 1,
-                ApiEndpointId = 1
+                Type = 1, // Assuming 1 is for Event
+                ApiEndpointId = 1,
+                CreatedDateLocal = DateTime.UtcNow
             };
 
             await Clients.All.SendAsync("ReceiveSystemEventUpdate", testEvent);
         }
+        public LogHub(ISystemEventPollingService pollingService)
+        {
+            _pollingService = pollingService;
+        }
 
+        // Method to start polling
+        public async Task StartPollingForSystemEvents()
+        {
+            await _pollingService.StartPollingAsync(); // Trigger the polling service when called
+        }
     }
-
 }

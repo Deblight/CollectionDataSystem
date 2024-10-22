@@ -1,0 +1,260 @@
+﻿@page "/viewLiveData"
+@attribute [Authorize]
+@inject ISystemEventService SystemEventService
+@inject IJSRuntime JS
+@inject ISignalRService SignalRService
+@inject IPullingService PullingService
+
+<h3>Live Data - Semi Mode Charts</h3>
+<link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
+<script src="OwnJS/LiveDataScript.js"></script>
+
+<!-- Button to trigger modal -->
+<div class="col-md-6">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#chartSettingsModal">Open Chart Settings</button>
+</div>
+
+<!-- Modal for Chart Settings -->
+<div class="modal fade" id="chartSettingsModal" tabindex="-1" aria-labelledby="chartSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="chartSettingsModalLabel">Chart Settings</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Chart title input -->
+                <div class="mb-3 col-12">
+                    <label for="chartTitle" class="form-label">Chart Title</label>
+                    <input type="text" @bind="chartTitle" class="form-control" id="chartTitle" placeholder="Enter chart title">
+                </div>
+
+                <!-- Chart type selection -->
+                <div class="mb-3">
+                    <label for="chartType" class="form-label">Choose Chart Type</label>
+                    <select @bind="selectedChartType" class="form-select" id="chartType">
+                        <option value="bar">Bar Chart</option>
+                        <option value="line">Line Chart</option>
+                        <option value="pie">Pie Chart</option>
+                    </select>
+                </div>
+
+                <!-- Interval range slider selection -->
+                <div class="form-group mt-3">
+                    <label for="intervalRange" class="form-label">Select Interval</label>
+                    <input type="range" class="form-range" min="0" max="4" step="1" id="intervalRange" @oninput="UpdateInterval" />
+                    <div class="d-flex justify-content-between">
+                        <small>1 min</small>
+                        <small>5 min</small>
+                        <small>10 min</small>
+                        <small>30 min</small>
+                        <small>60 min</small>
+                    </div>
+                    <p>Selected Interval: @displayInterval</p>
+                </div>
+
+                <!-- Historical Data Range slider -->
+                <div class="form-group mt-3">
+                    <label for="historyRange" class="form-label">Select Historical Data</label>
+                    <input type="range" class="form-range" min="0" max="5" step="1" id="historyRange" @oninput="UpdateHistoryRange" />
+                    <div class="d-flex justify-content-between">
+                        <small> 10 min</small>
+                        <small> 30 min</small>
+                        <small> 1 hour</small>
+                        <small> 6 hours</small>
+                        <small> 12 hours</small>
+                        <small> 24 hours</small>
+                    </div>
+                    <p>Selected History: @displayHistory</p>
+                </div>
+
+                <!-- Event type selection -->
+                <div class="form-group mt-3">
+                    <label>Select Event Types to Display:</label>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="showEvents" @bind="showEvents">
+                        <label class="form-check-label" for="showEvents">Events</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="showWarnings" @bind="showWarnings">
+                        <label class="form-check-label" for="showWarnings">Warnings</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="showErrors" @bind="showErrors">
+                        <label class="form-check-label" for="showErrors">Errors</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" @onclick="AddChart">Add Chart</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container for dynamic charts -->
+<div class="chart-container mt-4">
+    @foreach (var chart in charts)
+    {
+        <div class="chart-item">
+            <h4>@chart.ChartTitle</h4>
+            <canvas id="@chart.ChartId" width="400" height="300" class="mt-3"></canvas>
+        </div>
+    }
+</div>
+
+@code {
+    private string chartTitle = "";
+    private string selectedChartType = "bar";
+    private bool showEvents = true;
+    private bool showWarnings = true;
+    private bool showErrors = true;
+
+    private int[] intervalOptions = { 1, 5, 10, 30, 60 };
+    private int selectedIntervalIndex = 0;
+    private int displayInterval => intervalOptions[selectedIntervalIndex];
+
+    private int[] historyOptions = { 10, 30, 60, 360, 720, 1440 };
+    private int selectedHistoryIndex = 0;
+    private string displayHistory => GetHistoryDisplay(selectedHistoryIndex);
+
+    private List<LiveChartModel> charts = new List<LiveChartModel>();
+    private int chartIdCounter = 1;
+
+    private void UpdateInterval(ChangeEventArgs e) => selectedIntervalIndex = int.Parse(e.Value.ToString());
+    private void UpdateHistoryRange(ChangeEventArgs e) => selectedHistoryIndex = int.Parse(e.Value.ToString());
+
+    private string GetHistoryDisplay(int index) => index switch
+    {
+        0 => "Last 10 min",
+        1 => "Last 30 min",
+        2 => "Last 1 hour",
+        3 => "Last 6 hours",
+        4 => "Last 12 hours",
+        5 => "Last 24 hours",
+        _ => "Last 10 min"
+    };
+
+    private async Task AddChart()
+    {
+        var newChartId = $"chart_{chartIdCounter++}";
+        charts.Add(new LiveChartModel
+            {
+                ChartId = newChartId,
+                ChartTitle = chartTitle,
+                ChartType = selectedChartType,
+                IntervalMinutes = displayInterval,
+                HistoryMinutes = historyOptions[selectedHistoryIndex]
+            });
+
+        if (charts.Count == 1)
+        {
+            await PullingService.StartPollingAsync();
+        }
+
+        await LoadInitialData(newChartId);
+
+        var modalElement = await JS.InvokeAsync<IJSObjectReference>("document.getElementById", "chartSettingsModal");
+        var bootstrapModal = await JS.InvokeAsync<IJSObjectReference>("bootstrap.Modal.getInstance", modalElement);
+        await bootstrapModal.InvokeVoidAsync("hide");
+
+        await StartSemiModeChart(newChartId);
+    }
+
+    private async Task LoadInitialData(string chartId)
+    {
+        DateTime now = DateTime.Now;
+        DateTime startTime = now.AddMinutes(-historyOptions[selectedHistoryIndex]); // Start time beregnet ud fra interval
+
+        var systemEvents = await PullingService.GetEventsByPeriodAsync(startTime, now); // Henter events baseret på lokal tid
+
+        var filteredEvents = systemEvents.Where(e =>
+            (showEvents && e.Type == 1) ||
+            (showWarnings && e.Type == 2) ||
+            (showErrors && e.Type == 3)).ToList();
+
+        var groupedData = filteredEvents
+            .GroupBy(e => new DateTime(
+                e.CreatedDateLocal.Year,
+                e.CreatedDateLocal.Month,
+                e.CreatedDateLocal.Day,
+                e.CreatedDateLocal.Hour,
+                (e.CreatedDateLocal.Minute / displayInterval) * displayInterval, 0))
+            .Select(g => new
+            {
+                Time = g.Key.ToString("HH:mm"),
+                EventCount = g.Count(e => e.Type == 1),
+                WarningCount = g.Count(e => e.Type == 2),
+                ErrorCount = g.Count(e => e.Type == 3)
+            }).ToList();
+
+        var labels = groupedData.Select(g => g.Time).ToArray();
+        var eventCounts = groupedData.Select(g => g.EventCount).ToArray();
+        var warningCounts = groupedData.Select(g => g.WarningCount).ToArray();
+        var errorCounts = groupedData.Select(g => g.ErrorCount).ToArray();
+
+        await JS.InvokeVoidAsync("createChart", selectedChartType, chartId, labels, eventCounts, warningCounts, errorCounts, showEvents, showWarnings, showErrors);
+    }
+
+    private async Task StartSemiModeChart(string chartId)
+    {
+        var chart = charts.FirstOrDefault(c => c.ChartId == chartId);
+        if (chart == null) return;
+
+        // 1. Initialize SignalR connection
+        await SignalRService.InitializeSignalRConnection();
+
+        // 2. Fetch historical data
+        await LoadInitialData(chartId);
+
+        // 3. Start real-time updates
+        StartRealTimeUpdates(chartId, chart);
+    }
+
+    private void StartRealTimeUpdates(string chartId, LiveChartModel chart)
+    {
+        int currentIntervalEventCount = 0;
+        int currentIntervalWarningCount = 0;
+        int currentIntervalErrorCount = 0;
+        DateTime lastUpdateTime = DateTime.MinValue;
+
+        var pollingTimer = new System.Threading.Timer(async _ =>
+        {
+            DateTime now = DateTime.Now;
+            if ((now.Minute % chart.IntervalMinutes) == 0 && now.Minute != lastUpdateTime.Minute)
+            {
+                if (lastUpdateTime != DateTime.MinValue)
+                {
+                    var newLabel = lastUpdateTime.ToString("HH:mm");
+                    await JS.InvokeVoidAsync("updateChart", chartId, newLabel, currentIntervalEventCount, currentIntervalWarningCount, currentIntervalErrorCount);
+                }
+
+                // Nulstil tællere
+                currentIntervalEventCount = 0;
+                currentIntervalWarningCount = 0;
+                currentIntervalErrorCount = 0;
+                lastUpdateTime = now;
+            }
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
+
+        // 4. Lyt til nye opdateringer via SignalR og opdater grafen live
+        SignalRService.OnReceiveSystemEventUpdate(async (SystemSignalRDTOUI systemEvent) =>
+        {
+            string newLabel = systemEvent.CreatedDateLocal.ToString("HH:mm");
+            if (systemEvent.Type == 1) currentIntervalEventCount += 1;
+            if (systemEvent.Type == 2) currentIntervalWarningCount += 1;
+            if (systemEvent.Type == 3) currentIntervalErrorCount += 1;
+
+            // Update chart
+            if (DateTime.Now.Minute != lastUpdateTime.Minute)
+            {
+                await JS.InvokeVoidAsync("updateChart", chartId, newLabel, currentIntervalEventCount, currentIntervalWarningCount, currentIntervalErrorCount);
+                currentIntervalEventCount = 0;
+                currentIntervalWarningCount = 0;
+                currentIntervalErrorCount = 0;
+                lastUpdateTime = DateTime.Now;
+            }
+        });
+    }
+}

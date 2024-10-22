@@ -1,21 +1,22 @@
-﻿using DomainLogSystem.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using ApplicationLogSystem.Services.ServiceModel;
+using DomainLogSystem.Models;
 
-namespace ApplicationLogSystem.IRepository
+public interface ISystemEventRepository
 {
-    public interface ISystemEventRepository
-    {
-        Task AddAsync(SystemEvent systemEvent);
-        Task<SystemEvent> GetByIdAsync(int systemEventId);
-        Task<List<SystemEvent>> GetAllAsync();
-        Task UpdateAsync(SystemEvent systemEvent);
-        Task DeleteAsync(SystemEvent systemEvent);
-        Task AddRangeAsync(IEnumerable<SystemEvent> events); // Add this method to add multiple events
-        Task<bool> ExistsByIdAsync(int id);
+    Task AddAsync(SystemEvent systemEvent);
+    Task<SystemEvent> GetByIdAsync(int systemEventId);
+    Task<List<SystemEvent>> GetAllAsync();
+    Task UpdateAsync(SystemEvent systemEvent);
+    Task DeleteAsync(SystemEvent systemEvent);
+    Task AddRangeAsync(IEnumerable<SystemEvent> events);
+    Task<bool> ExistsByIdAsync(int id);
+    Task<DateTime?> GetLatestCreatedDateAsync(int systemConnectorId);
+    Task<SystemEvent> GetLatestEventByApiEndpointIdAsync(int apiEndpointId);
+    Task<SystemSignalRDTO> GetLatestSystemEventAsync();
 
-        Task<DateTime?> GetLatestCreatedDateAsync(int systemConnectorId);
+    // Tilføj denne metode
+    Task<List<SystemSignalRDTO>> GetSystemEventsSinceIdAsync(int lastSystemEventId, DateTime startDate, DateTime endDate);
+    Task<List<SystemSignalRDTO>> GetEventsByPeriodAsync(DateTime startDate, DateTime endDate);
 
-        Task<SystemEvent> GetLatestEventByApiEndpointIdAsync(int apiEndpointId);
-    }
 }
+

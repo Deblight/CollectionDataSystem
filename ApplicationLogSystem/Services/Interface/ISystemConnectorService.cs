@@ -1,4 +1,5 @@
 ﻿using ApplicationLogSystem.Services.ServiceModel; // For TokenResponse
+using System.Collections.Generic; // For List<T>
 using System.Threading.Tasks;
 
 namespace ApplicationLogSystem.Services.Interface
@@ -14,7 +15,10 @@ namespace ApplicationLogSystem.Services.Interface
         // Renew the token
         Task<TokenResponse> RenewTokenAsync(string apiEndpoint, string currentToken);
 
-        // Fetch logs from the external system and store them in the database
+        // Fetch logs from the external system and store them in the database for a single connector
         Task FetchAndStoreLogsAsync(int systemConnectorId);
+
+        // Fetch logs from multiple API endpoints and store them in the database
+        Task FetchAndStoreLogsAsync(List<int> systemConnectorIds);
     }
 }

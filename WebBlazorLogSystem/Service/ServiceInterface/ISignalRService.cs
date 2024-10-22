@@ -8,7 +8,9 @@ namespace WebBlazorLogSystem.Service.ServiceInterface
         Task StopSignalRConnection();
         bool IsConnected { get; }
         void OnReceiveLogUpdate(Action<LogModel> logUpdateHandler);
-        void OnReceiveSystemEventUpdate(Action<SystemEventWeb> eventUpdateHandler);
+        // Opdater denne til at bruge SystemSignalRDTOUI
+        void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler);
     }
+
 
 }

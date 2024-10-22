@@ -43,8 +43,6 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             }
         }
 
-
-
         public async Task StopSignalRConnection()
         {
             try
@@ -75,11 +73,11 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             }
         }
 
-        public void OnReceiveSystemEventUpdate(Action<SystemEventWeb> eventUpdateHandler)
+        public void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler)
         {
             if (_hubConnection != null && _hubConnection.State == HubConnectionState.Connected)
             {
-                _hubConnection.On<SystemEventWeb>("ReceiveSystemEventUpdate", eventUpdateHandler);
+                _hubConnection.On<SystemSignalRDTOUI>("ReceiveSystemEventUpdate", eventUpdateHandler);
                 Console.WriteLine("Subscribed to system event updates.");
             }
             else
@@ -88,7 +86,6 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             }
         }
 
+
     }
-
-
 }

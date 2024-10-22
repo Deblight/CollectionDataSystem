@@ -127,79 +127,94 @@ namespace ApplicationLogSystem.Services
 
         // Fetch logs and store them in the database
         // Fetch logs and store them in the database
-        public async Task FetchAndStoreLogsAsync(int systemConnectorId)
+        public async Task FetchAndStoreLogsAsync(List<int> systemConnectorIds)
         {
             try
             {
-                // Get SystemConnector details from repository
+                // Create a list to hold the tasks for each connector
+                var tasks = new List<Task>();
+
+                // Loop through each systemConnectorId and create a task to fetch logs
+                foreach (var systemConnectorId in systemConnectorIds)
+                {
+                    tasks.Add(FetchAndStoreLogsForConnectorAsync(systemConnectorId));
+                }
+
+                // Wait for all tasks to complete concurrently
+                await Task.WhenAll(tasks);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error during fetching and storing logs for multiple connectors.");
+                throw;
+            }
+        }
+
+        public async Task FetchAndStoreLogsAsync(int systemConnectorId)
+        {
+            await FetchAndStoreLogsForConnectorAsync(systemConnectorId);
+        }
+        private async Task FetchAndStoreLogsForConnectorAsync(int systemConnectorId)
+        {
+            try
+            {
+                // Same logic as in your current FetchAndStoreLogsAsync method
                 var systemConnector = await _systemConnectorRepository.GetByIdAsync(systemConnectorId);
                 if (systemConnector == null)
                 {
                     throw new ArgumentException("Invalid SystemConnector ID");
                 }
 
-                // Authenticate and get the token
                 var tokenResponse = await AuthenticateAsync(systemConnector.ApiEndpoint, systemConnector.Authentication);
                 string token = tokenResponse.AccessToken;
 
-                // Get the latest CreatedDate or Id from the database to continue fetching from there
                 var latestEvent = await _systemEventRepository.GetLatestEventByApiEndpointIdAsync(systemConnectorId);
-                DateTime startDate = latestEvent?.CreatedDate ?? new DateTime(2024, 10, 1); // Default to 1st October if no records are present
+                DateTime startDate = latestEvent?.CreatedDate ?? new DateTime(2024, 10, 1);
                 int? lastFetchedId = latestEvent?.Id;
 
                 bool hasMoreData = true;
 
                 while (hasMoreData)
                 {
-                    // Prepare API endpoint with date filtering parameter
-                    string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate.ToString("yyyy-MM-ddTHH:mm:ss")}";
+                    string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate:yyyy-MM-ddTHH:mm:ss}";
                     if (lastFetchedId.HasValue)
                     {
-                        collectionApiEndpoint += $"&lastId={lastFetchedId.Value}"; // Add lastId if available
+                        collectionApiEndpoint += $"&lastId={lastFetchedId.Value}";
                     }
 
-                    // Fetch logs using the token
                     var logsJson = await GetDataAsync(collectionApiEndpoint, token);
-
-                    // Deserialize logs JSON to List<SystemEvent>
                     var systemEvents = JsonSerializer.Deserialize<List<SystemEvent>>(logsJson, new JsonSerializerOptions
                     {
                         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                         PropertyNameCaseInsensitive = true
                     });
 
-                    // Check if any data was returned
                     if (systemEvents == null || systemEvents.Count == 0)
                     {
-                        _logger.LogDebug("No more data returned from API.");
                         hasMoreData = false;
                         continue;
                     }
 
-                    // Set the ApiEndpointId for each event to associate it with the SystemConnector
                     foreach (var systemEvent in systemEvents)
                     {
                         systemEvent.ApiEndpointId = systemConnectorId;
                     }
 
-                    // Save SystemEvents using the repository in batches
                     await SaveEventsInBatchesAsync(systemEvents);
 
-                    // Update startDate and lastFetchedId to the latest values
                     startDate = systemEvents.Max(evt => evt.CreatedDate);
                     lastFetchedId = systemEvents.Max(evt => evt.Id);
 
-                    // Wait for a few seconds before fetching the next batch to prevent rate limiting
-                    await Task.Delay(1000); // 2-second delay
+                    await Task.Delay(1000);
                 }
             }
             catch (Exception ex)
             {
-                // Log error using ILogger
                 _logger.LogError(ex, "Error during fetching and storing logs for SystemConnector ID: {SystemConnectorId}", systemConnectorId);
                 throw;
             }
         }
+
 
 
         private async Task SaveEventsInBatchesAsync(List<SystemEvent> systemEvents, int batchSize = 300)

@@ -9,10 +9,12 @@
 
 	<ItemGroup>
 	  <Content Remove="wwwroot\OwnJS\DarkMode.js" />
+	  <Content Remove="wwwroot\OwnJS\LiveDataScript.js" />
 	</ItemGroup>
 
 	<ItemGroup>
 	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\DarkMode.js" />
+	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\LiveDataScript.js" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -38,6 +40,7 @@
 
 	<ItemGroup>
 	  <None Include="wwwroot\OwnJS\DarkMode.js" />
+	  <None Include="wwwroot\OwnJS\LiveDataScript.js" />
 	</ItemGroup>
 
 </Project>

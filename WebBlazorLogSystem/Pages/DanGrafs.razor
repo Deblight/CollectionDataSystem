@@ -1,4 +1,4 @@
-﻿@page "/dangrafs"
+﻿@* @page "/dangrafs"
 @attribute [Authorize]
 @inject ISystemEventService SystemEventService
 @inject IJSRuntime JS
@@ -351,4 +351,4 @@
         JS.InvokeVoidAsync("clearChart", chart.ChartId);
         charts.Remove(chart);
     }
-}
+} *@

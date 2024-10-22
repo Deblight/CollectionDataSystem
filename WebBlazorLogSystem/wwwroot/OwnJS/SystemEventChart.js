@@ -17,12 +17,17 @@ document.addEventListener("DOMContentLoaded", function () {
         .configureLogging(signalR.LogLevel.Information)
         .build();
 
+    // Modtag system event opdateringer og opdater alle charts
     connection.on("ReceiveSystemEventUpdate", function (systemEvent) {
+        console.log("Received system event update:", systemEvent);
+
+        // Gennemgå alle charts og opdater dem med den modtagede event
         Object.keys(charts).forEach(function (canvasId) {
             updateChartWithEvent(canvasId, systemEvent);
         });
     });
 
+    // Start SignalR-forbindelsen
     connection.start()
         .then(function () {
             console.log("SignalR connection started successfully.");
@@ -31,6 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("Error while starting SignalR connection:", err);
         });
 });
+
 
 // Create or update charts
 function createChart(type, canvasId, labels, eventData, warningData, errorData) {

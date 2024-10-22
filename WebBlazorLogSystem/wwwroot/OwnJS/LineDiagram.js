@@ -1,6 +1,7 @@
 ﻿var charts = {}; // Store chart instances by their canvasId
 var existingChart = null; // Track the current chart instance (optional)
 
+// Function to create a new chart
 function createChart(type, canvasId, labels, eventData, warningData, errorData) {
     var ctx = document.getElementById(canvasId);
     if (ctx) {
@@ -10,9 +11,6 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData) 
         if (charts[canvasId]) {
             charts[canvasId].destroy();
         }
-
-        // Assign the existing chart to the global tracker (optional)
-        existingChart = charts[canvasId];
 
         // Create new datasets for the chart
         var datasets = [
@@ -59,7 +57,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData) 
                         display: true,
                         title: {
                             display: true,
-                            text: 'Date'
+                            text: 'Time'
                         }
                     },
                     y: {
@@ -67,15 +65,20 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData) 
                         title: {
                             display: true,
                             text: 'Count'
-                        }
+                        },
+                        beginAtZero: true
                     }
                 }
             }
         });
+        console.log("Chart created successfully.");
+    } else {
+        console.error("Canvas element with ID " + canvasId + " not found.");
     }
 }
 
-function updateChart(canvasId, newLabel, eventData, warningData, errorData) {
+// Function to update the chart with new data
+function updateChart(canvasId, newLabel, eventData, warningData, errorData, maxDataPoints) {
     var chart = charts[canvasId];
     if (chart) {
         // Add new data to the existing chart
@@ -84,8 +87,8 @@ function updateChart(canvasId, newLabel, eventData, warningData, errorData) {
         chart.data.datasets[1].data.push(warningData);
         chart.data.datasets[2].data.push(errorData);
 
-        // Limit the chart to showing the last 20 entries
-        if (chart.data.labels.length > 20) {
+        // Limit the chart to showing the last `maxDataPoints` entries
+        if (chart.data.labels.length > maxDataPoints) {
             chart.data.labels.shift();
             chart.data.datasets[0].data.shift();
             chart.data.datasets[1].data.shift();
@@ -93,15 +96,47 @@ function updateChart(canvasId, newLabel, eventData, warningData, errorData) {
         }
 
         chart.update();
+        console.log("Chart updated with new data.");
     } else {
-        console.error("Chart not found!");
+        console.error("Chart not found for canvas ID: " + canvasId);
     }
 }
 
+// Function to clear and destroy a chart
 function clearChart(canvasId) {
-    // Clear and destroy the chart instance if it exists
     if (charts[canvasId]) {
         charts[canvasId].destroy();
         charts[canvasId] = null;
+        console.log("Chart cleared for canvas ID: " + canvasId);
+    } else {
+        console.error("No chart found to clear for canvas ID: " + canvasId);
     }
 }
+
+// SignalR connection handling
+document.addEventListener("DOMContentLoaded", function () {
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/loghub")
+        .build();
+
+    connection.on("ReceiveSystemEventUpdate", function (systemEventUpdate) {
+        // Assuming systemEventUpdate has the necessary fields to update the chart
+        let canvasId = "SemiModeChartCanvas";
+        let newLabel = new Date(systemEventUpdate.createdDateLocal).toLocaleTimeString();
+
+        let eventCount = systemEventUpdate.type === 1 ? 1 : 0;
+        let warningCount = systemEventUpdate.type === 2 ? 1 : 0;
+        let errorCount = systemEventUpdate.type === 3 ? 1 : 0;
+
+        // Update the chart with real-time data from SignalR
+        updateChart(canvasId, newLabel, eventCount, warningCount, errorCount, 20);
+    });
+
+    connection.start()
+        .then(function () {
+            console.log("SignalR connection established.");
+        })
+        .catch(function (err) {
+            console.error("Error establishing SignalR connection: " + err);
+        });
+});

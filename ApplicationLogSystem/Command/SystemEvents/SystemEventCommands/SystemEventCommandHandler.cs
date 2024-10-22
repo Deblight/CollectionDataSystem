@@ -40,10 +40,11 @@ namespace ApplicationLogSystem.Command.SystemEvents
 
             Console.WriteLine($"SystemEvent created with ID: {systemEvent.SystemEventId}");
 
-            await _notificationService.NotifySystemEventCreatedAsync(systemEvent);
+            // No SignalR notification here, polling will handle notifications
 
             return systemEvent.SystemEventId;
         }
+
 
 
 

@@ -12,6 +12,7 @@ namespace InfrastructureLogSystem.DataContext
         public DbSet<FocusEventNotification> FocusEventNotifications { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Log> Logs { get; set; }
+        
 
         // Add the new DbSet for ChartConfiguration
         public DbSet<ChartConfiguration> ChartConfigurations { get; set; }

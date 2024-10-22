@@ -1,4 +1,5 @@
 ﻿using DomainLogSystem.Models;
+using ApplicationLogSystem.Services.ServiceModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +12,7 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.Interface
         public interface INotificationService
         {
             Task NotifyLogCreatedAsync(Log log);
-          Task NotifySystemEventCreatedAsync(SystemEvent systemEvent);
-        }
-    
+        Task NotifySystemEventCreatedAsync(SystemSignalRDTO systemEventUpdate);
+    }
+
 }
