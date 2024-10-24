@@ -1,13 +1,13 @@
 ﻿var charts = {};
 
-// Funktion der starter, når DOM'en er indlæst
+// Function that starts when the DOM is loaded
 document.addEventListener("DOMContentLoaded", function () {
     if (typeof signalR === 'undefined') {
         console.error("SignalR is not defined.");
         return;
     }
 
-    // Opret SignalR-forbindelse til loghub
+    // Create a SignalR connection to loghub
     const connection = new signalR.HubConnectionBuilder()
         .withUrl("/loghub", {
             transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling
@@ -16,28 +16,41 @@ document.addEventListener("DOMContentLoaded", function () {
         .configureLogging(signalR.LogLevel.Information)
         .build();
 
-    // Når en opdatering modtages fra SignalR
+    // When an update is received from SignalR
     connection.on("ReceiveSystemEventUpdate", function (systemEvent) {
         console.log("Received system event update:", systemEvent);
         Object.keys(charts).forEach(function (canvasId) {
             updateChartWithEvent(canvasId, systemEvent);
         });
     });
+    connection.on("ReceiveHistoricalData", function (historicalEvents) {
+   console.log("Received historical events:", historicalEvents); // Sørg for at logge dette
+});
 
-    // Start SignalR-forbindelse
+    // Handle receiving historical data via SignalR
+    connection.on("ReceiveHistoricalData", function (historicalEvents) {
+        console.log("Received historical data:", historicalEvents);
+        Object.keys(charts).forEach(function (canvasId) {
+            historicalEvents.forEach(function (event) {
+                updateChartWithEvent(canvasId, event);
+            });
+        });
+    });
+
+    // Start SignalR connection
     connection.start().then(function () {
         console.log("SignalR connection started.");
     }).catch(function (err) {
         console.error("Error starting SignalR connection:", err);
     });
 
-    // Lyt efter ændringer på checkboxe for eventtyper
+    // Listen for changes to event type checkboxes
     document.getElementById('showEvents').addEventListener('change', updateAllCharts);
     document.getElementById('showWarnings').addEventListener('change', updateAllCharts);
     document.getElementById('showErrors').addEventListener('change', updateAllCharts);
 });
 
-// Opret en ny graf
+// Create a new chart
 function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors) {
     var ctx = document.getElementById(canvasId);
     if (!ctx) {
@@ -45,14 +58,14 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         return;
     }
 
-    // Slet den gamle graf, hvis den allerede findes
+    // Delete the old chart if it already exists
     if (charts[canvasId]) {
         charts[canvasId].destroy();
     }
 
     var datasets = [];
 
-    // Tilføj datasets til de forskellige eventtyper
+    // Add datasets for the different event types
     if (showEvents) {
         datasets.push({
             label: 'Events',
@@ -86,7 +99,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         });
     }
 
-    // Opret grafen med Chart.js
+    // Create the chart with Chart.js
     charts[canvasId] = new Chart(ctx.getContext('2d'), {
         type: type,
         data: {
@@ -105,7 +118,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
     console.log(`Chart initialized for canvas ID: ${canvasId} as ${type}`);
 }
 
-// Opdater grafen med nye systemevents fra SignalR
+// Update the chart with new system events from SignalR
 function updateChartWithEvent(canvasId, systemEvent) {
     var chart = charts[canvasId];
     if (!chart || !chart.data) {
@@ -117,7 +130,7 @@ function updateChartWithEvent(canvasId, systemEvent) {
     var showWarnings = document.getElementById('showWarnings').checked;
     var showErrors = document.getElementById('showErrors').checked;
 
-    // Ignorer event, hvis brugeren har fravalgt eventtypen
+    // Ignore event if the user has deselected the event type
     if ((systemEvent.type === 1 && !showEvents) ||
         (systemEvent.type === 2 && !showWarnings) ||
         (systemEvent.type === 3 && !showErrors)) {
@@ -127,7 +140,7 @@ function updateChartWithEvent(canvasId, systemEvent) {
 
     console.log("Updating chart with systemEvent: ", systemEvent);
 
-    // Formater CreatedDateLocal til tid (f.eks. "14:30")
+    // Format CreatedDateLocal to time (e.g., "14:30")
     var newLabel = new Date(systemEvent.createdDateLocal);
     var newLabelFormatted = newLabel.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -135,17 +148,17 @@ function updateChartWithEvent(canvasId, systemEvent) {
     var warningCount = systemEvent.type === 2 ? 1 : 0;
     var errorCount = systemEvent.type === 3 ? 1 : 0;
 
-    // Tjek om label allerede findes i grafen
+    // Check if label already exists in the chart
     var existingLabelIndex = chart.data.labels.indexOf(newLabelFormatted);
     if (existingLabelIndex !== -1) {
-        // Opdater eksisterende datapunkter
+        // Update existing data points
         chart.data.datasets.forEach(ds => {
             if (ds.label === 'Events') ds.data[existingLabelIndex] += eventCount;
             if (ds.label === 'Warnings') ds.data[existingLabelIndex] += warningCount;
             if (ds.label === 'Errors') ds.data[existingLabelIndex] += errorCount;
         });
     } else {
-        // Tilføj nye datapunkter
+        // Add new data points
         chart.data.labels.push(newLabelFormatted);
         chart.data.datasets.forEach(ds => {
             if (ds.label === 'Events') ds.data.push(eventCount);
@@ -153,18 +166,18 @@ function updateChartWithEvent(canvasId, systemEvent) {
             if (ds.label === 'Errors') ds.data.push(errorCount);
         });
 
-        // Begræns grafen til de sidste 12 datapunkter
+        // Limit the chart to the last 12 data points
         if (chart.data.labels.length > 12) {
             chart.data.labels.shift();
             chart.data.datasets.forEach(dataset => dataset.data.shift());
         }
     }
 
-    // Opdater grafen med nye data
+    // Update the chart with new data
     chart.update();
 }
 
-// Opdater alle grafer, når brugeren ændrer eventtyper i checkboxe
+// Update all charts when the user changes event type checkboxes
 function updateAllCharts() {
     Object.keys(charts).forEach(function (canvasId) {
         var chart = charts[canvasId];
@@ -174,7 +187,7 @@ function updateAllCharts() {
         var showWarnings = document.getElementById('showWarnings').checked;
         var showErrors = document.getElementById('showErrors').checked;
 
-        // Skjul eller vis datasets afhængigt af checkbox-status
+        // Hide or show datasets depending on checkbox status
         chart.data.datasets.forEach(dataset => {
             if (dataset.label === 'Events') dataset.hidden = !showEvents;
             if (dataset.label === 'Warnings') dataset.hidden = !showWarnings;

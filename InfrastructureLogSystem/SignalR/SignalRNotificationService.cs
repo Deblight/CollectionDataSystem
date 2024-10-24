@@ -26,7 +26,6 @@ namespace InfrastructureLogSystem.SignalR
             try
             {
                 Console.WriteLine($"Sending SignalR notification for SystemEventId: {systemEventUpdate.SystemEventId}");
-                // Send the DTO via SignalR
                 await _logHubContext.Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEventUpdate);
             }
             catch (Exception ex)

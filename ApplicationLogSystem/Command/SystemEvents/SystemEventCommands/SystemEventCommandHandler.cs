@@ -22,7 +22,7 @@ namespace ApplicationLogSystem.Command.SystemEvents
 
         public async Task<int> CreateAsync(SystemEventCommand command)
         {
-            // If CreatedDateLocal is not set, convert CreatedDate (UTC) to local time
+            // Logic for creating new events, not fetching
             var systemEvent = new SystemEvent
             {
                 Id = command.Id,
@@ -40,10 +40,9 @@ namespace ApplicationLogSystem.Command.SystemEvents
 
             Console.WriteLine($"SystemEvent created with ID: {systemEvent.SystemEventId}");
 
-            // No SignalR notification here, polling will handle notifications
-
             return systemEvent.SystemEventId;
         }
+
 
 
 

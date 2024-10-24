@@ -110,6 +110,7 @@ namespace InfrastructureLogSystem.DependencyInjection
             // SignalR and Polling Services
             services.AddScoped<ISystemEventPollingService, SystemEventPollingService>();
             services.AddScoped<INotificationService, SignalRNotificationService>();
+            services.AddScoped<IPullingRepository, PullingRepository>();
 
 
 

@@ -2,6 +2,8 @@
 using ApplicationLogSystem.Services.Interface;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace APILogSystem.Controllers
@@ -10,15 +12,16 @@ namespace APILogSystem.Controllers
     [Route("api/[controller]")]
     public class PollingController : ControllerBase
     {
-        private readonly ISystemEventRepository _eventRepository;
         private readonly ISystemEventPollingService _pollingService;
+        private readonly IPullingRepository _eventRepository;
 
-        public PollingController(ISystemEventPollingService pollingService, ISystemEventRepository eventRepository)
+        public PollingController(ISystemEventPollingService pollingService, IPullingRepository eventRepository)
         {
             _pollingService = pollingService;
             _eventRepository = eventRepository;
         }
 
+        // Start polling for real-time data
         [HttpPost("startpolling")]
         public async Task<IActionResult> StartPolling()
         {
@@ -26,17 +29,8 @@ namespace APILogSystem.Controllers
             return Ok("Polling started successfully.");
         }
 
-        [HttpGet("getLatestSystemEvent")]
-        public async Task<IActionResult> GetLatestSystemEvent()
-        {
-            var latestEvent = await _eventRepository.GetLatestSystemEventAsync();
-            if (latestEvent == null)
-            {
-                return NotFound("No system events found.");
-            }
-            return Ok(latestEvent);
-        }
 
+        // Fetch events between a specific period
         [HttpGet("getEventsByPeriod")]
         public async Task<IActionResult> GetEventsByPeriod([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
         {
@@ -53,10 +47,5 @@ namespace APILogSystem.Controllers
             Console.WriteLine($"Found {events.Count} events between {startDate} and {endDate}");
             return Ok(events);
         }
-
-
-
-
     }
-
 }

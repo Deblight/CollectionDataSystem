@@ -156,6 +156,7 @@ namespace ApplicationLogSystem.Services
         }
         private async Task FetchAndStoreLogsForConnectorAsync(int systemConnectorId)
         {
+            _logger.LogInformation("SystemConnectorService: FetchAndStoreLogsAsync called.");
             try
             {
                 // Same logic as in your current FetchAndStoreLogsAsync method
@@ -219,6 +220,10 @@ namespace ApplicationLogSystem.Services
 
         private async Task SaveEventsInBatchesAsync(List<SystemEvent> systemEvents, int batchSize = 300)
         {
+            _logger.LogDebug("SaveEventsInBatchesAsync triggered.");  // Add the log here
+            _logger.LogInformation("SystemConnectorService: FetchAndStoreLogsAsync called.");
+
+
             for (int i = 0; i < systemEvents.Count; i += batchSize)
             {
                 var batch = systemEvents.Skip(i).Take(batchSize).ToList();

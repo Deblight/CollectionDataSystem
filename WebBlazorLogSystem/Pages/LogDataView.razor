@@ -1,4 +1,4 @@
-﻿@page "/logdataview"
+﻿@* @page "/logdataview"
 @attribute [Authorize]
 @inject ILogService LogService
 @inject ISignalRService SignalRService
@@ -205,3 +205,4 @@ else
         await SignalRService.StopSignalRConnection();
     }
 }
+ *@

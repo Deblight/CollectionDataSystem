@@ -1,67 +1,44 @@
 ﻿using Microsoft.AspNetCore.SignalR;
-using DomainLogSystem.Models;
-using System.Threading.Tasks;
 using ApplicationLogSystem.Services.ServiceModel;
 using ApplicationLogSystem.Services.Interface;
+using System.Threading.Tasks;
+
 namespace InfrastructureLogSystem.SignalR
 {
     public class LogHub : Hub
     {
         private readonly ISystemEventPollingService _pollingService;
 
-        // Method to send log updates to clients
-        public async Task SendLogUpdate(Log log)
-        {
-            await Clients.All.SendAsync("ReceiveLogUpdate", log);
-        }
-
-        // Method to send system event updates to clients using SystemSignalRDTO
-        public async Task SendSystemEventUpdate(SystemSignalRDTO systemEventUpdate)
-        {
-            Console.WriteLine($"Sending system event update: {systemEventUpdate.SystemEventId}, Type: {systemEventUpdate.Type}");
-            await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEventUpdate);
-        }
-
-
-        // Optional: Override `OnConnectedAsync` to track connections
-        public override async Task OnConnectedAsync()
-        {
-            Console.WriteLine($"Client connected: {Context.ConnectionId}");
-            await base.OnConnectedAsync();
-        }
-
-        public override async Task OnDisconnectedAsync(Exception exception)
-        {
-            Console.WriteLine($"Client disconnected: {Context.ConnectionId}, Reason: {exception?.Message}");
-            if (exception != null)
-            {
-                Console.WriteLine($"Exception stack trace: {exception.StackTrace}");
-            }
-            await base.OnDisconnectedAsync(exception);
-        }
-
-        // Test code in LogHub to simulate sending a test event update using SystemSignalRDTO
-        public async Task TestSendSystemEventUpdate()
-        {
-            var testEvent = new SystemSignalRDTO
-            {
-                SystemEventId = 9999,
-                Type = 1, // Assuming 1 is for Event
-                ApiEndpointId = 1,
-                CreatedDateLocal = DateTime.UtcNow
-            };
-
-            await Clients.All.SendAsync("ReceiveSystemEventUpdate", testEvent);
-        }
+        // Constructor now only depends on polling service
         public LogHub(ISystemEventPollingService pollingService)
         {
             _pollingService = pollingService;
         }
 
-        // Method to start polling
+        // Method to send historical data to the client
+        public async Task FetchHistoricalData(DateTime startDate, DateTime endDate)
+        {
+            var historicalEvents = await _pollingService.FetchHistoricalDataAsync(startDate, endDate);
+            if (historicalEvents == null || !historicalEvents.Any())
+            {
+                Console.WriteLine("No historical events found.");
+                return;
+            }
+
+            await Clients.Caller.SendAsync("ReceiveHistoricalData", historicalEvents);
+        }
+
+
+        // Start polling for live updates
         public async Task StartPollingForSystemEvents()
         {
-            await _pollingService.StartPollingAsync(); // Trigger the polling service when called
+            await _pollingService.StartPollingAsync();
+        }
+
+        // Send real-time updates
+        public async Task SendSystemEventUpdate(SystemSignalRDTO systemEventUpdate)
+        {
+            await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEventUpdate);
         }
     }
 }

@@ -3,89 +3,82 @@ using Microsoft.AspNetCore.SignalR.Client;
 using WebBlazorLogSystem.Models;
 using WebBlazorLogSystem.Service.ServiceInterface;
 
-namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
+public class SignalRService : ISignalRService
 {
-    public class SignalRService : ISignalRService
+    private HubConnection _hubConnection;
+    private readonly NavigationManager _navigationManager;
+
+    public SignalRService(NavigationManager navigationManager)
     {
-        private HubConnection _hubConnection;
-        private readonly NavigationManager _navigationManager;
+        _navigationManager = navigationManager;
+    }
 
-        public SignalRService(NavigationManager navigationManager)
+    public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
+
+    public async Task<bool> InitializeSignalRConnection()
+    {
+        try
         {
-            _navigationManager = navigationManager;
+            if (_hubConnection == null)
+            {
+                _hubConnection = new HubConnectionBuilder()
+                    .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))
+                    .Build();
+            }
+
+            if (_hubConnection.State == HubConnectionState.Disconnected)
+            {
+                await _hubConnection.StartAsync();
+                Console.WriteLine("SignalR connection started successfully.");
+            }
+
+            return _hubConnection.State == HubConnectionState.Connected;
         }
-
-        public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
-
-        public async Task<bool> InitializeSignalRConnection()
+        catch (Exception ex)
         {
-            try
-            {
-                if (_hubConnection == null)
-                {
-                    _hubConnection = new HubConnectionBuilder()
-                        .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))
-                        .Build();
-                }
-
-                if (_hubConnection.State == HubConnectionState.Disconnected)
-                {
-                    await _hubConnection.StartAsync();
-                    Console.WriteLine("SignalR connection started successfully.");
-                }
-
-                return _hubConnection.State == HubConnectionState.Connected;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error initializing SignalR connection: {ex.Message}");
-                return false;
-            }
+            Console.WriteLine($"Error initializing SignalR connection: {ex.Message}");
+            return false;
         }
+    }
 
-        public async Task StopSignalRConnection()
+
+    public async Task RequestHistoricalData(DateTime startDate, DateTime endDate)
+    {
+        if (_hubConnection != null && _hubConnection.State == HubConnectionState.Connected)
         {
-            try
-            {
-                if (_hubConnection != null)
-                {
-                    await _hubConnection.DisposeAsync();
-                    _hubConnection = null;
-                    Console.WriteLine("SignalR connection stopped.");
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error stopping SignalR connection: {ex.Message}");
-            }
+            await _hubConnection.InvokeAsync("FetchHistoricalData", startDate, endDate);
+            Console.WriteLine("SignalR: Request for historical data sent.");
         }
-
-        public void OnReceiveLogUpdate(Action<LogModel> logUpdateHandler)
+        else
         {
-            try
-            {
-                _hubConnection.On<LogModel>("ReceiveLogUpdate", logUpdateHandler);
-                Console.WriteLine("Subscribed to log updates.");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error subscribing to log updates: {ex.Message}");
-            }
+            Console.WriteLine("SignalR connection is not established.");
         }
+    }
 
-        public void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler)
+
+
+    public void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler)
+    {
+        _hubConnection.On<SystemSignalRDTOUI>("ReceiveSystemEventUpdate", eventUpdateHandler);
+    }
+
+    public void OnReceiveHistoricalData(Action<List<SystemSignalRDTOUI>> historicalDataHandler)
+    {
+        _hubConnection.On<List<SystemSignalRDTOUI>>("ReceiveHistoricalData", (data) =>
         {
-            if (_hubConnection != null && _hubConnection.State == HubConnectionState.Connected)
-            {
-                _hubConnection.On<SystemSignalRDTOUI>("ReceiveSystemEventUpdate", eventUpdateHandler);
-                Console.WriteLine("Subscribed to system event updates.");
-            }
-            else
-            {
-                Console.WriteLine("Error: SignalR connection is not established.");
-            }
+            // Log for at bekræfte, at dataene modtages korrekt
+            Console.WriteLine($"Client: Received {data.Count} historical events.");
+            historicalDataHandler(data);
+        });
+    }
+
+    public async Task StopSignalRConnection()
+    {
+        if (_hubConnection != null)
+        {
+            await _hubConnection.DisposeAsync();
+            _hubConnection = null;
+            Console.WriteLine("SignalR connection stopped.");
         }
-
-
     }
 }
