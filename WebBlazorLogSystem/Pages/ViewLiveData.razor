@@ -1,9 +1,6 @@
 ﻿@page "/viewLiveData"
-@attribute [Authorize]
-@inject ISystemEventService SystemEventService
 @inject IJSRuntime JS
 @inject ISignalRService SignalRService
-@inject IPullingService PullingService
 
 <h3>Live Data - Semi Mode Charts</h3>
 <link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
@@ -53,21 +50,6 @@
                     <p>Selected Interval: @displayInterval</p>
                 </div>
 
-                <!-- Historical Data Range slider -->
-                <div class="form-group mt-3">
-                    <label for="historyRange" class="form-label">Select Historical Data</label>
-                    <input type="range" class="form-range" min="0" max="5" step="1" id="historyRange" @oninput="UpdateHistoryRange" />
-                    <div class="d-flex justify-content-between">
-                        <small> 10 min</small>
-                        <small> 30 min</small>
-                        <small> 1 hour</small>
-                        <small> 6 hours</small>
-                        <small> 12 hours</small>
-                        <small> 24 hours</small>
-                    </div>
-                    <p>Selected History: @displayHistory</p>
-                </div>
-
                 <!-- Event type selection -->
                 <div class="form-group mt-3">
                     <label>Select Event Types to Display:</label>
@@ -115,27 +97,12 @@
     private int selectedIntervalIndex = 0;
     private int displayInterval => intervalOptions[selectedIntervalIndex];
 
-    private int[] historyOptions = { 10, 30, 60, 360, 720, 1440 };
-    private int selectedHistoryIndex = 0;
-    private string displayHistory => GetHistoryDisplay(selectedHistoryIndex);
-
     private List<LiveChartModel> charts = new List<LiveChartModel>();
     private int chartIdCounter = 1;
 
     private void UpdateInterval(ChangeEventArgs e) => selectedIntervalIndex = int.Parse(e.Value.ToString());
-    private void UpdateHistoryRange(ChangeEventArgs e) => selectedHistoryIndex = int.Parse(e.Value.ToString());
 
-    private string GetHistoryDisplay(int index) => index switch
-    {
-        0 => "Last 10 min",
-        1 => "Last 30 min",
-        2 => "Last 1 hour",
-        3 => "Last 6 hours",
-        4 => "Last 12 hours",
-        5 => "Last 24 hours",
-        _ => "Last 10 min"
-    };
-
+    // Add new chart
     private async Task AddChart()
     {
         var newChartId = $"chart_{chartIdCounter++}";
@@ -144,117 +111,45 @@
                 ChartId = newChartId,
                 ChartTitle = chartTitle,
                 ChartType = selectedChartType,
-                IntervalMinutes = displayInterval,
-                HistoryMinutes = historyOptions[selectedHistoryIndex]
+                IntervalMinutes = displayInterval
             });
 
-        if (charts.Count == 1)
-        {
-            await PullingService.StartPollingAsync();
-        }
+        // Call JavaScript to create a chart
+        await JS.InvokeVoidAsync("createChart", selectedChartType, newChartId, new string[] { }, new int[] { }, new int[] { }, new int[] { }, showEvents, showWarnings, showErrors);
 
-        await LoadInitialData(newChartId);
+        // Hide modal after adding chart
+        await JS.InvokeVoidAsync("hideBootstrapModal", "chartSettingsModal");
 
-        var modalElement = await JS.InvokeAsync<IJSObjectReference>("document.getElementById", "chartSettingsModal");
-        var bootstrapModal = await JS.InvokeAsync<IJSObjectReference>("bootstrap.Modal.getInstance", modalElement);
-        await bootstrapModal.InvokeVoidAsync("hide");
-
-        await StartSemiModeChart(newChartId);
+        // Subscribe to SignalR for real-time updates
+        SubscribeToSignalRUpdates(newChartId);
     }
 
-    private async Task LoadInitialData(string chartId)
+    // SignalR subscription for real-time updates
+    private void SubscribeToSignalRUpdates(string chartId)
     {
-        DateTime now = DateTime.Now;
-        DateTime startTime = now.AddMinutes(-historyOptions[selectedHistoryIndex]); // Start time beregnet ud fra interval
-
-        var systemEvents = await PullingService.GetEventsByPeriodAsync(startTime, now); // Henter events baseret på lokal tid
-
-        var filteredEvents = systemEvents.Where(e =>
-            (showEvents && e.Type == 1) ||
-            (showWarnings && e.Type == 2) ||
-            (showErrors && e.Type == 3)).ToList();
-
-        var groupedData = filteredEvents
-            .GroupBy(e => new DateTime(
-                e.CreatedDateLocal.Year,
-                e.CreatedDateLocal.Month,
-                e.CreatedDateLocal.Day,
-                e.CreatedDateLocal.Hour,
-                (e.CreatedDateLocal.Minute / displayInterval) * displayInterval, 0))
-            .Select(g => new
-            {
-                Time = g.Key.ToString("HH:mm"),
-                EventCount = g.Count(e => e.Type == 1),
-                WarningCount = g.Count(e => e.Type == 2),
-                ErrorCount = g.Count(e => e.Type == 3)
-            }).ToList();
-
-        var labels = groupedData.Select(g => g.Time).ToArray();
-        var eventCounts = groupedData.Select(g => g.EventCount).ToArray();
-        var warningCounts = groupedData.Select(g => g.WarningCount).ToArray();
-        var errorCounts = groupedData.Select(g => g.ErrorCount).ToArray();
-
-        await JS.InvokeVoidAsync("createChart", selectedChartType, chartId, labels, eventCounts, warningCounts, errorCounts, showEvents, showWarnings, showErrors);
-    }
-
-    private async Task StartSemiModeChart(string chartId)
-    {
-        var chart = charts.FirstOrDefault(c => c.ChartId == chartId);
-        if (chart == null) return;
-
-        // 1. Initialize SignalR connection
-        await SignalRService.InitializeSignalRConnection();
-
-        // 2. Fetch historical data
-        await LoadInitialData(chartId);
-
-        // 3. Start real-time updates
-        StartRealTimeUpdates(chartId, chart);
-    }
-
-    private void StartRealTimeUpdates(string chartId, LiveChartModel chart)
-    {
-        int currentIntervalEventCount = 0;
-        int currentIntervalWarningCount = 0;
-        int currentIntervalErrorCount = 0;
-        DateTime lastUpdateTime = DateTime.MinValue;
-
-        var pollingTimer = new System.Threading.Timer(async _ =>
+        SignalRService.OnReceiveSystemEventUpdate(async systemEvent =>
         {
-            DateTime now = DateTime.Now;
-            if ((now.Minute % chart.IntervalMinutes) == 0 && now.Minute != lastUpdateTime.Minute)
+            if (systemEvent != null)
             {
-                if (lastUpdateTime != DateTime.MinValue)
-                {
-                    var newLabel = lastUpdateTime.ToString("HH:mm");
-                    await JS.InvokeVoidAsync("updateChart", chartId, newLabel, currentIntervalEventCount, currentIntervalWarningCount, currentIntervalErrorCount);
-                }
+                // Filter data and group by interval
+                var labels = new[] { systemEvent.CreatedDateLocal.ToString("HH:mm") };
+                var eventCount = systemEvent.Type == 1 ? 1 : 0;
+                var warningCount = systemEvent.Type == 2 ? 1 : 0;
+                var errorCount = systemEvent.Type == 3 ? 1 : 0;
 
-                // Nulstil tællere
-                currentIntervalEventCount = 0;
-                currentIntervalWarningCount = 0;
-                currentIntervalErrorCount = 0;
-                lastUpdateTime = now;
-            }
-        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
-
-        // 4. Lyt til nye opdateringer via SignalR og opdater grafen live
-        SignalRService.OnReceiveSystemEventUpdate(async (SystemSignalRDTOUI systemEvent) =>
-        {
-            string newLabel = systemEvent.CreatedDateLocal.ToString("HH:mm");
-            if (systemEvent.Type == 1) currentIntervalEventCount += 1;
-            if (systemEvent.Type == 2) currentIntervalWarningCount += 1;
-            if (systemEvent.Type == 3) currentIntervalErrorCount += 1;
-
-            // Update chart
-            if (DateTime.Now.Minute != lastUpdateTime.Minute)
-            {
-                await JS.InvokeVoidAsync("updateChart", chartId, newLabel, currentIntervalEventCount, currentIntervalWarningCount, currentIntervalErrorCount);
-                currentIntervalEventCount = 0;
-                currentIntervalWarningCount = 0;
-                currentIntervalErrorCount = 0;
-                lastUpdateTime = DateTime.Now;
+                // Update the chart with new real-time data
+                await JS.InvokeVoidAsync("updateChart", chartId, labels, new[] { eventCount }, new[] { warningCount }, new[] { errorCount });
             }
         });
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SignalRService.InitializeSignalRConnection();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await SignalRService.StopSignalRConnection();
     }
 }
