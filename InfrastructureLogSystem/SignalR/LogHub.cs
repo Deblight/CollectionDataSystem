@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using DomainLogSystem.Models;
 using System.Threading.Tasks;
+using ApplicationLogSystem.Services.ServiceModel;
 
 namespace InfrastructureLogSystem.SignalR
 {
@@ -12,11 +13,17 @@ namespace InfrastructureLogSystem.SignalR
             await Clients.All.SendAsync("ReceiveLogUpdate", log);
         }
 
+        // Original method to send SystemEvent updates
         public async Task SendSystemEventUpdate(SystemEvent systemEvent)
         {
             await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEvent);
         }
 
+        // Method to send SystemEvent updates with SystemSignalRDTO
+        public async Task SendSystemEventDTOUpdate(SystemSignalRDTO systemEventUpdate)
+        {
+            await Clients.All.SendAsync("ReceiveSystemEventDTOUpdate", systemEventUpdate);  // Renamed client method for clarity
+        }
 
         // Optional: Override OnConnectedAsync to track connections
         public override async Task OnConnectedAsync()
@@ -40,7 +47,6 @@ namespace InfrastructureLogSystem.SignalR
         {
             var testEvent = new SystemEvent
             {
-
                 SystemEventId = 9999,
                 Title = "Test Event",
                 CreatedDate = DateTime.UtcNow,
@@ -53,7 +59,5 @@ namespace InfrastructureLogSystem.SignalR
 
             await Clients.All.SendAsync("ReceiveSystemEventUpdate", testEvent);
         }
-
     }
-
 }

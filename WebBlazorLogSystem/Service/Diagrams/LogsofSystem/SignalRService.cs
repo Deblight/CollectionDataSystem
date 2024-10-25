@@ -15,6 +15,8 @@ public class SignalRService : ISignalRService
 
     public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
 
+    public event Func<SystemSignalRDTOUI, Task> OnReceiveSystemEventUpdate;
+
     public async Task<bool> InitializeSignalRConnection()
     {
         try
@@ -24,6 +26,12 @@ public class SignalRService : ISignalRService
                 _hubConnection = new HubConnectionBuilder()
                     .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))
                     .Build();
+
+                _hubConnection.On<SystemSignalRDTOUI>("ReceiveSystemEventUpdate", async (update) =>
+                {
+                    if (OnReceiveSystemEventUpdate != null)
+                        await OnReceiveSystemEventUpdate.Invoke(update);
+                });
             }
 
             if (_hubConnection.State == HubConnectionState.Disconnected)
@@ -48,15 +56,6 @@ public class SignalRService : ISignalRService
             await _hubConnection.DisposeAsync();
             _hubConnection = null;
             Console.WriteLine("SignalR connection stopped.");
-        }
-    }
-
-    public void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler)
-    {
-        if (_hubConnection != null && _hubConnection.State == HubConnectionState.Connected)
-        {
-            _hubConnection.On<SystemSignalRDTOUI>("ReceiveSystemEventUpdate", eventUpdateHandler);
-            Console.WriteLine("Subscribed to system event updates.");
         }
     }
 }

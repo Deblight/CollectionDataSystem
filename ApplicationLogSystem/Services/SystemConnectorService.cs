@@ -158,12 +158,8 @@ namespace ApplicationLogSystem.Services
         {
             try
             {
-                // Same logic as in your current FetchAndStoreLogsAsync method
                 var systemConnector = await _systemConnectorRepository.GetByIdAsync(systemConnectorId);
-                if (systemConnector == null)
-                {
-                    throw new ArgumentException("Invalid SystemConnector ID");
-                }
+                if (systemConnector == null) throw new ArgumentException("Invalid SystemConnector ID");
 
                 var tokenResponse = await AuthenticateAsync(systemConnector.ApiEndpoint, systemConnector.Authentication);
                 string token = tokenResponse.AccessToken;
@@ -177,10 +173,7 @@ namespace ApplicationLogSystem.Services
                 while (hasMoreData)
                 {
                     string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate:yyyy-MM-ddTHH:mm:ss}";
-                    if (lastFetchedId.HasValue)
-                    {
-                        collectionApiEndpoint += $"&lastId={lastFetchedId.Value}";
-                    }
+                    if (lastFetchedId.HasValue) collectionApiEndpoint += $"&lastId={lastFetchedId.Value}";
 
                     var logsJson = await GetDataAsync(collectionApiEndpoint, token);
                     var systemEvents = JsonSerializer.Deserialize<List<SystemEvent>>(logsJson, new JsonSerializerOptions
@@ -217,39 +210,22 @@ namespace ApplicationLogSystem.Services
 
 
 
+
         private async Task SaveEventsInBatchesAsync(List<SystemEvent> systemEvents, int batchSize = 300)
         {
             for (int i = 0; i < systemEvents.Count; i += batchSize)
             {
                 var batch = systemEvents.Skip(i).Take(batchSize).ToList();
-                _logger.LogDebug("Saving batch starting from index {Index} with count {Count}", i, batch.Count);
 
                 foreach (var evt in batch)
                 {
-                    // Ensure that the Title is not null or empty
-                    if (string.IsNullOrEmpty(evt.Title))
-                    {
-                        evt.Title = "Unknown Title"; // Set a default title if it's missing
-                    }
+                    if (string.IsNullOrEmpty(evt.Title)) evt.Title = "Unknown Title";
+                    if (string.IsNullOrEmpty(evt.Source)) evt.Source = "Unknown Source";
 
-                    // Ensure Source has a value as well
-                    if (string.IsNullOrEmpty(evt.Source))
-                    {
-                        evt.Source = "Unknown Source";
-                    }
-
-                    _logger.LogDebug("Event to be saved: Title: {Title}, CreatedDate: {CreatedDate}, ApiEndpointId: {ApiEndpointId}", evt.Title, evt.CreatedDate, evt.ApiEndpointId);
-
-                    // Set CreatedDateLocal to the current local DateTime
                     evt.CreatedDateLocal = DateTime.Now;
 
-                    // Check if the event already exists in the database using Id
                     bool exists = await _systemEventRepository.ExistsByIdAsync(evt.Id);
-                    if (exists)
-                    {
-                        _logger.LogDebug("Skipping event as it already exists: Id: {Id}, CreatedDate: {CreatedDateLocal}", evt.Id, evt.CreatedDateLocal);
-                        continue;
-                    }
+                    if (exists) continue;
 
                     try
                     {
@@ -258,7 +234,7 @@ namespace ApplicationLogSystem.Services
                             Id = evt.Id,
                             Title = evt.Title,
                             CreatedDate = evt.CreatedDate,
-                            CreatedDateLocal = evt.CreatedDateLocal, // Add the local time
+                            CreatedDateLocal = evt.CreatedDateLocal,
                             Description = evt.Description,
                             Source = evt.Source,
                             ReferenceId = evt.ReferenceId,
@@ -266,17 +242,17 @@ namespace ApplicationLogSystem.Services
                             Type = evt.Type
                         };
 
-                        // Call CreateAsync() to save the event and trigger SignalR notification
                         await _systemEventCommandHandler.CreateAsync(command);
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Error while saving event with Id: {Id}, Title: {Title}, CreatedDate: {CreatedDate}, ApiEndpointId: {ApiEndpointId}", evt.Id, evt.Title, evt.CreatedDate, evt.ApiEndpointId);
-                        throw; // Stop the process and investigate the error
+                        _logger.LogError(ex, "Error while saving event with Id: {Id}, Title: {Title}", evt.Id, evt.Title);
+                        throw;
                     }
                 }
             }
         }
+
 
 
 

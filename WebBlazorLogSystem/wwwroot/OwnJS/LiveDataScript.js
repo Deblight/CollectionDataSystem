@@ -1,6 +1,7 @@
 ﻿var charts = {};
+var lastUpdateMinute = {}; // Track the last update minute for each chart
+var eventCounts = {};       // Track counts per minute for events, warnings, errors with visibility settings
 
-// Create a new chart
 function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors) {
     var ctx = document.getElementById(canvasId);
     if (!ctx) {
@@ -8,14 +9,11 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         return;
     }
 
-    // Destroy the old chart if it exists
     if (charts[canvasId]) {
         charts[canvasId].destroy();
     }
 
     var datasets = [];
-
-    // Add datasets for each event type
     if (showEvents) {
         datasets.push({
             label: 'Events',
@@ -26,7 +24,6 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
             fill: false
         });
     }
-
     if (showWarnings) {
         datasets.push({
             label: 'Warnings',
@@ -37,7 +34,6 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
             fill: false
         });
     }
-
     if (showErrors) {
         datasets.push({
             label: 'Errors',
@@ -49,7 +45,6 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         });
     }
 
-    // Create the chart with Chart.js
     charts[canvasId] = new Chart(ctx.getContext('2d'), {
         type: type,
         data: {
@@ -58,98 +53,85 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         },
         options: {
             responsive: true,
-            scales: type !== 'pie' ? {
+            scales: {
                 x: { title: { text: 'Time', display: true } },
-                y: { title: { text: 'Event Count', display: true }, beginAtZero: true, ticks: { stepSize: 1, min: 0 } }
-            } : {}
+                y: { title: { text: 'Event Count', display: true }, beginAtZero: true, ticks: { stepSize: 1 } }
+            }
         }
     });
+
+    lastUpdateMinute[canvasId] = getCurrentMinute();
+    eventCounts[canvasId] = {
+        events: 0,
+        warnings: 0,
+        errors: 0,
+        showEvents: showEvents,
+        showWarnings: showWarnings,
+        showErrors: showErrors
+    };
 
     console.log(`Chart initialized for canvas ID: ${canvasId} as ${type}`);
 }
 
-// Function to hide Bootstrap modal
-function hideBootstrapModal(modalId) {
-    var modalElement = document.getElementById(modalId);
-    if (modalElement) {
-        var modalInstance = bootstrap.Modal.getInstance(modalElement);
-        if (modalInstance) {
-            modalInstance.hide();
-        } else {
-            console.error("Modal instance not found for: " + modalId);
-        }
+function getCurrentMinute() {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes(); // Unique minute identifier (0-1439)
+}
+
+function updateChartForNewMinute(chartId) {
+    var chart = charts[chartId];
+    if (chart) {
+        var timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        // Push accumulated data for the past minute to the chart
+        chart.data.labels.push(timestamp);
+        chart.data.datasets[0]?.data.push(eventCounts[chartId].events);
+        chart.data.datasets[1]?.data.push(eventCounts[chartId].warnings);
+        chart.data.datasets[2]?.data.push(eventCounts[chartId].errors);
+
+        // Reset counts for the new minute
+        eventCounts[chartId].events = 0;
+        eventCounts[chartId].warnings = 0;
+        eventCounts[chartId].errors = 0;
+        lastUpdateMinute[chartId] = getCurrentMinute();
+
+        chart.update();
     } else {
-        console.error("Modal element not found: " + modalId);
+        console.error(`Chart with ID ${chartId} not found for new minute update.`);
     }
 }
 
-// SignalR listener to update charts
-function setupSignalRListeners(hubConnection) {
-    hubConnection.on("ReceiveSystemEventUpdate", function (systemEvent) {
-        console.log("Received event:", systemEvent);
-
-        // Handle the event data and update the appropriate chart
-        Object.keys(charts).forEach(function (canvasId) {
-            updateChartWithSignalRData(canvasId, systemEvent);
-        });
-    });
-}
-
-// Function to update charts based on real-time SignalR data
-function updateChartWithSignalRData(canvasId, systemEvent) {
-    var chart = charts[canvasId];
-    if (!chart || !chart.data) {
-        console.error("Chart instance or data not found for canvas ID: " + canvasId);
+function updateChartData(chartId, update) {
+    var chart = charts[chartId];
+    if (!chart) {
+        console.error(`Chart with ID ${chartId} not found`);
         return;
     }
 
-    // Add new data based on the event type
-    var labels = chart.data.labels || [];
-    var eventCounts = chart.data.datasets[0] ? chart.data.datasets[0].data : [];
-    var warningCounts = chart.data.datasets[1] ? chart.data.datasets[1].data : [];
-    var errorCounts = chart.data.datasets[2] ? chart.data.datasets[2].data : [];
+    var eventDate = new Date(update.createdDateLocal);
+    var currentMinute = getCurrentMinute();
 
-    // Add a new label for the current time
-    labels.push(new Date(systemEvent.CreatedDateLocal).toLocaleTimeString());
+    // Retrieve chart-specific visibility settings
+    const { showEvents, showWarnings, showErrors } = eventCounts[chartId];
 
-    // Increment the appropriate dataset based on the event type
-    if (systemEvent.Type === 1) {
-        eventCounts.push(1);
-    } else if (systemEvent.Type === 2) {
-        warningCounts.push(1);
-    } else if (systemEvent.Type === 3) {
-        errorCounts.push(1);
+    // Only aggregate data if the event type matches the chart settings
+    if (currentMinute === lastUpdateMinute[chartId]) {
+        if (update.type === 1 && showEvents) {
+            eventCounts[chartId].events++;
+        } else if (update.type === 2 && showWarnings) {
+            eventCounts[chartId].warnings++;
+        } else if (update.type === 3 && showErrors) {
+            eventCounts[chartId].errors++;
+        }
+    } else {
+        // Update chart for the new minute, then aggregate for this new minute if the event type matches
+        updateChartForNewMinute(chartId);
+        if (update.type === 1 && showEvents) {
+            eventCounts[chartId].events = 1;
+        } else if (update.type === 2 && showWarnings) {
+            eventCounts[chartId].warnings = 1;
+        } else if (update.type === 3 && showErrors) {
+            eventCounts[chartId].errors = 1;
+        }
     }
-
-    // Keep the chart limited to the last N data points (optional)
-    if (labels.length > 60) {  // Limit to 60 points (e.g., last 60 minutes)
-        labels.shift();
-        if (eventCounts.length > 60) eventCounts.shift();
-        if (warningCounts.length > 60) warningCounts.shift();
-        if (errorCounts.length > 60) errorCounts.shift();
-    }
-
-    // Update chart data
-    chart.data.labels = labels;
-    chart.data.datasets[0].data = eventCounts;
-    chart.data.datasets[1].data = warningCounts;
-    chart.data.datasets[2].data = errorCounts;
-
-    // Redraw the chart with the new data
-    chart.update();
 }
-
-// SignalR connection initialization
-document.addEventListener("DOMContentLoaded", function () {
-    const hubConnection = new signalR.HubConnectionBuilder()
-        .withUrl("/loghub")
-        .build();
-
-    // Start the connection
-    hubConnection.start()
-        .then(() => {
-            console.log("SignalR connection established.");
-            setupSignalRListeners(hubConnection);
-        })
-        .catch(err => console.error("Error establishing SignalR connection:", err));
-});

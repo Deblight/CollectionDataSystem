@@ -6,12 +6,10 @@
 <link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
 <script src="OwnJS/LiveDataScript.js"></script>
 
-<!-- Button to trigger modal -->
 <div class="col-md-6">
     <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#chartSettingsModal">Open Chart Settings</button>
 </div>
 
-<!-- Modal for Chart Settings -->
 <div class="modal fade" id="chartSettingsModal" tabindex="-1" aria-labelledby="chartSettingsModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -20,13 +18,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <!-- Chart title input -->
                 <div class="mb-3 col-12">
                     <label for="chartTitle" class="form-label">Chart Title</label>
                     <input type="text" @bind="chartTitle" class="form-control" id="chartTitle" placeholder="Enter chart title">
                 </div>
-
-                <!-- Chart type selection -->
                 <div class="mb-3">
                     <label for="chartType" class="form-label">Choose Chart Type</label>
                     <select @bind="selectedChartType" class="form-select" id="chartType">
@@ -35,22 +30,6 @@
                         <option value="pie">Pie Chart</option>
                     </select>
                 </div>
-
-                <!-- Interval range slider selection -->
-                <div class="form-group mt-3">
-                    <label for="intervalRange" class="form-label">Select Interval</label>
-                    <input type="range" class="form-range" min="0" max="4" step="1" id="intervalRange" @oninput="UpdateInterval" />
-                    <div class="d-flex justify-content-between">
-                        <small>1 min</small>
-                        <small>5 min</small>
-                        <small>10 min</small>
-                        <small>30 min</small>
-                        <small>60 min</small>
-                    </div>
-                    <p>Selected Interval: @displayInterval</p>
-                </div>
-
-                <!-- Event type selection -->
                 <div class="form-group mt-3">
                     <label>Select Event Types to Display:</label>
                     <div class="form-check">
@@ -66,6 +45,13 @@
                         <label class="form-check-label" for="showErrors">Errors</label>
                     </div>
                 </div>
+                <div class="form-group mt-3">
+                    <label for="intervalRange">Select Update Interval (Minutes)</label>
+                    <input type="range" class="form-range" id="intervalRange" min="1" max="5" @bind="intervalRangeValue" />
+                    <div>
+                        <small>Selected Interval: @GetIntervalLabel()</small>
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -75,7 +61,6 @@
     </div>
 </div>
 
-<!-- Container for dynamic charts -->
 <div class="chart-container mt-4">
     @foreach (var chart in charts)
     {
@@ -87,69 +72,101 @@
 </div>
 
 @code {
-    private string chartTitle = "";
-    private string selectedChartType = "bar";
+    private string chartTitle;
+    private string selectedChartType = "line";
     private bool showEvents = true;
     private bool showWarnings = true;
     private bool showErrors = true;
+    private int intervalRangeValue = 1;
+    private List<ChartModelLive> charts = new List<ChartModelLive>();
 
-    private int[] intervalOptions = { 1, 5, 10, 30, 60 };
-    private int selectedIntervalIndex = 0;
-    private int displayInterval => intervalOptions[selectedIntervalIndex];
-
-    private List<LiveChartModel> charts = new List<LiveChartModel>();
-    private int chartIdCounter = 1;
-
-    private void UpdateInterval(ChangeEventArgs e) => selectedIntervalIndex = int.Parse(e.Value.ToString());
-
-    // Add new chart
-    private async Task AddChart()
-    {
-        var newChartId = $"chart_{chartIdCounter++}";
-        charts.Add(new LiveChartModel
-            {
-                ChartId = newChartId,
-                ChartTitle = chartTitle,
-                ChartType = selectedChartType,
-                IntervalMinutes = displayInterval
-            });
-
-        // Call JavaScript to create a chart
-        await JS.InvokeVoidAsync("createChart", selectedChartType, newChartId, new string[] { }, new int[] { }, new int[] { }, new int[] { }, showEvents, showWarnings, showErrors);
-
-        // Hide modal after adding chart
-        await JS.InvokeVoidAsync("hideBootstrapModal", "chartSettingsModal");
-
-        // Subscribe to SignalR for real-time updates
-        SubscribeToSignalRUpdates(newChartId);
-    }
-
-    // SignalR subscription for real-time updates
-    private void SubscribeToSignalRUpdates(string chartId)
-    {
-        SignalRService.OnReceiveSystemEventUpdate(async systemEvent =>
-        {
-            if (systemEvent != null)
-            {
-                // Filter data and group by interval
-                var labels = new[] { systemEvent.CreatedDateLocal.ToString("HH:mm") };
-                var eventCount = systemEvent.Type == 1 ? 1 : 0;
-                var warningCount = systemEvent.Type == 2 ? 1 : 0;
-                var errorCount = systemEvent.Type == 3 ? 1 : 0;
-
-                // Update the chart with new real-time data
-                await JS.InvokeVoidAsync("updateChart", chartId, labels, new[] { eventCount }, new[] { warningCount }, new[] { errorCount });
-            }
-        });
-    }
+    private readonly Dictionary<string, Timer> chartTimers = new();
 
     protected override async Task OnInitializedAsync()
     {
         await SignalRService.InitializeSignalRConnection();
+        SignalRService.OnReceiveSystemEventUpdate += HandleSignalRUpdate;
+    }
+
+    private async Task AddChart()
+    {
+        var chartId = Guid.NewGuid().ToString();
+        int intervalMinutes = GetSelectedIntervalMinutes();
+
+        var newChart = new ChartModelLive
+            {
+                ChartId = chartId,
+                ChartTitle = chartTitle,
+                ChartType = selectedChartType,
+                UpdateIntervalMinutes = intervalMinutes,
+                ShowEvents = showEvents,
+                ShowWarnings = showWarnings,
+                ShowErrors = showErrors
+            };
+
+        charts.Add(newChart);
+        SetupChartTimer(newChart);
+
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(100);
+
+        await JS.InvokeVoidAsync("createChart", selectedChartType, chartId, new List<string>(), new List<int>(), new List<int>(), new List<int>(), showEvents, showWarnings, showErrors);
+    }
+
+    private int GetSelectedIntervalMinutes()
+    {
+        return intervalRangeValue switch
+        {
+            1 => 1,
+            2 => 5,
+            3 => 10,
+            4 => 15,
+            5 => 30,
+            _ => 60
+        };
+    }
+
+    private string GetIntervalLabel()
+    {
+        return GetSelectedIntervalMinutes() + " Minutes";
+    }
+
+    private void SetupChartTimer(ChartModelLive chart)
+    {
+        int intervalMinutes = chart.UpdateIntervalMinutes;
+        TimeSpan initialDelay = GetNextIntervalDelay(intervalMinutes);
+
+        var timer = new Timer(async state =>
+        {
+            await JS.InvokeVoidAsync("updateChartForNewMinute", chart.ChartId, intervalMinutes, chart.ShowEvents, chart.ShowWarnings, chart.ShowErrors);
+        }, null, initialDelay, TimeSpan.FromMinutes(intervalMinutes));
+
+        chartTimers[chart.ChartId] = timer;
+    }
+
+    private TimeSpan GetNextIntervalDelay(int intervalMinutes)
+    {
+        DateTime now = DateTime.Now;
+        int minutesToNextInterval = intervalMinutes - (now.Minute % intervalMinutes);
+        return TimeSpan.FromMinutes(minutesToNextInterval) - TimeSpan.FromSeconds(now.Second);
+    }
+
+    private async Task HandleSignalRUpdate(SystemSignalRDTOUI update)
+    {
+        foreach (var chart in charts)
+        {
+            await JS.InvokeVoidAsync("updateChartData", chart.ChartId, update, chart.ShowEvents, chart.ShowWarnings, chart.ShowErrors);
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var timer in chartTimers.Values)
+        {
+            timer.Dispose();
+        }
+        chartTimers.Clear();
+        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
         await SignalRService.StopSignalRConnection();
     }
 }

@@ -32,7 +32,7 @@ builder.Services.AddScoped<ISignalRService, SignalRService>();
 builder.Services.AddScoped<IChartConfigurationService, ChartConfigurationService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ISystemEventService, SystemEventService>();
-builder.Services.AddScoped<IPullingService, PullingService>();
+
 
 
 // Add BootstrapBlazor

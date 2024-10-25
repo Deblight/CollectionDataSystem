@@ -69,8 +69,18 @@ namespace InfrastructureLogSystem.Repository
                 .Select(e => (DateTime?)e.CreatedDate)
                 .FirstOrDefaultAsync();
         }
-     
 
+
+        public async Task<IEnumerable<SystemEvent>> GetEventsByTimeRangeAsync(DateTime start, DateTime end, int? apiEndpointId = null)
+        {
+            var query = _context.SystemEvents
+                          .Where(e => e.CreatedDateLocal >= start && e.CreatedDateLocal <= end);
+
+            if (apiEndpointId.HasValue)
+                query = query.Where(e => e.ApiEndpointId == apiEndpointId.Value);
+
+            return await query.ToListAsync();
+        }
 
 
 

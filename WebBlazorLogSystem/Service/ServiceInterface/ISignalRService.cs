@@ -1,4 +1,5 @@
-﻿using WebBlazorLogSystem.Models;
+﻿using ApplicationLogSystem.Services.ServiceModel;
+using WebBlazorLogSystem.Models;
 
 namespace WebBlazorLogSystem.Service.ServiceInterface
 {
@@ -7,10 +8,8 @@ namespace WebBlazorLogSystem.Service.ServiceInterface
         Task<bool> InitializeSignalRConnection();
         Task StopSignalRConnection();
         bool IsConnected { get; }
-        //void OnReceiveLogUpdate(Action<LogModel> logUpdateHandler);
-        // Opdater denne til at bruge SystemSignalRDTOUI
-        void OnReceiveSystemEventUpdate(Action<SystemSignalRDTOUI> eventUpdateHandler);
+
+        // Update event type to use SystemSignalRDTOUI
+        event Func<SystemSignalRDTOUI, Task> OnReceiveSystemEventUpdate;
     }
-
-
 }

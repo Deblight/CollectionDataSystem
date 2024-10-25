@@ -12,6 +12,7 @@ public interface ISystemEventRepository
     Task<bool> ExistsByIdAsync(int id);
     Task<DateTime?> GetLatestCreatedDateAsync(int systemConnectorId);
     Task<SystemEvent> GetLatestEventByApiEndpointIdAsync(int apiEndpointId);
+    Task<IEnumerable<SystemEvent>> GetEventsByTimeRangeAsync(DateTime start, DateTime end, int? apiEndpointId = null);
 
 
 

@@ -2,6 +2,7 @@
 using ApplicationLogSystem.Command.SystemEvents.Interface;
 using ApplicationLogSystem.Command.SystemEvents.SystemEventCommands;
 using ApplicationLogSystem.IRepository;
+using ApplicationLogSystem.Services.ServiceModel;
 using DomainLogSystem.Models;
 using System;
 using System.Threading.Tasks;
@@ -22,7 +23,6 @@ namespace ApplicationLogSystem.Command.SystemEvents
 
         public async Task<int> CreateAsync(SystemEventCommand command)
         {
-            // If CreatedDateLocal is not set, convert CreatedDate (UTC) to local time
             var systemEvent = new SystemEvent
             {
                 Id = command.Id,
@@ -40,10 +40,21 @@ namespace ApplicationLogSystem.Command.SystemEvents
 
             Console.WriteLine($"SystemEvent created with ID: {systemEvent.SystemEventId}");
 
-            // No SignalR notification here, polling will handle notifications
+            // Trigger SignalR notification
+            var systemEventDto = new SystemSignalRDTO
+            {
+                SystemEventId = systemEvent.SystemEventId,
+                Type = (int)systemEvent.Type,
+                ApiEndpointId = systemEvent.ApiEndpointId,
+                CreatedDateLocal = systemEvent.CreatedDateLocal
+            };
+
+            await _notificationService.NotifySystemEventCreatedAsync(systemEventDto);
 
             return systemEvent.SystemEventId;
         }
+
+
 
 
 
