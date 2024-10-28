@@ -11,6 +11,8 @@
         public bool ShowEvents { get; set; } = true;
         public bool ShowWarnings { get; set; } = true;
         public bool ShowErrors { get; set; } = true;
+        public int? LastUpdateMinute { get; set; }
+
     }
 
 }

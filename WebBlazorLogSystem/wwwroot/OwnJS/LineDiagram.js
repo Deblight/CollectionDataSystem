@@ -1,5 +1,5 @@
 ﻿var charts = {}; // Store chart instances by their canvasId
-var existingChart = null; // Track the current chart instance (optional)
+var eventCounts = {}; // Track event visibility settings per chart
 
 // Function to create a new chart
 function createChart(type, canvasId, labels, eventData, warningData, errorData) {
@@ -43,6 +43,16 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData) 
             }
         ];
 
+        // Initialize eventCounts for the chart if not already set
+        eventCounts[canvasId] = {
+            events: 0,
+            warnings: 0,
+            errors: 0,
+            showEvents: true,
+            showWarnings: true,
+            showErrors: true
+        };
+
         // Create the chart and store the instance
         charts[canvasId] = new Chart(chartContext, {
             type: type,
@@ -80,14 +90,16 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData) 
 // Function to update the chart with new data
 function updateChart(canvasId, newLabel, eventData, warningData, errorData, maxDataPoints) {
     var chart = charts[canvasId];
-    if (chart) {
-        // Add new data to the existing chart
-        chart.data.labels.push(newLabel);
-        chart.data.datasets[0].data.push(eventData);
-        chart.data.datasets[1].data.push(warningData);
-        chart.data.datasets[2].data.push(errorData);
+    var visibility = eventCounts[canvasId];
 
-        // Limit the chart to showing the last `maxDataPoints` entries
+    if (chart) {
+        // Tilføj kun data baseret på synlighedsindstillingerne
+        chart.data.labels.push(newLabel);
+        chart.data.datasets[0].data.push(visibility.showEvents ? eventData : null); // Events data
+        chart.data.datasets[1].data.push(visibility.showWarnings ? warningData : null); // Warnings data
+        chart.data.datasets[2].data.push(visibility.showErrors ? errorData : null); // Errors data
+
+        // Begræns grafen til at vise de sidste `maxDataPoints` indgange
         if (chart.data.labels.length > maxDataPoints) {
             chart.data.labels.shift();
             chart.data.datasets[0].data.shift();
@@ -96,11 +108,35 @@ function updateChart(canvasId, newLabel, eventData, warningData, errorData, maxD
         }
 
         chart.update();
-        console.log("Chart updated with new data.");
+        console.log(`Chart ${canvasId} updated with new data. Errors: ${errorData}, Show Errors: ${visibility.showErrors}`);
     } else {
         console.error("Chart not found for canvas ID: " + canvasId);
     }
 }
+
+
+// Function to update chart visibility settings
+function updateVisibilitySettings(chartId, showEvents, showWarnings, showErrors) {
+    if (eventCounts[chartId]) {
+        eventCounts[chartId].showEvents = showEvents;
+        eventCounts[chartId].showWarnings = showWarnings;
+        eventCounts[chartId].showErrors = showErrors;
+        console.log(`Visibility settings updated for chart ${chartId}:`, eventCounts[chartId]);
+    } else {
+        console.error(`Chart with ID ${chartId} not found when updating visibility settings.`);
+    }
+}
+
+// Checkbox event listeners for visibility settings
+document.getElementById("eventCheckbox").addEventListener("change", function () {
+    updateVisibilitySettings("SemiModeChartCanvas", this.checked, eventCounts["SemiModeChartCanvas"].showWarnings, eventCounts["SemiModeChartCanvas"].showErrors);
+});
+document.getElementById("warningCheckbox").addEventListener("change", function () {
+    updateVisibilitySettings("SemiModeChartCanvas", eventCounts["SemiModeChartCanvas"].showEvents, this.checked, eventCounts["SemiModeChartCanvas"].showErrors);
+});
+document.getElementById("errorCheckbox").addEventListener("change", function () {
+    updateVisibilitySettings("SemiModeChartCanvas", eventCounts["SemiModeChartCanvas"].showEvents, eventCounts["SemiModeChartCanvas"].showWarnings, this.checked);
+});
 
 // Function to clear and destroy a chart
 function clearChart(canvasId) {

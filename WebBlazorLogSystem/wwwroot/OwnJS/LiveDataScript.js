@@ -1,7 +1,28 @@
-﻿var charts = {};
+﻿
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+var charts = {};
 var lastUpdateMinute = {}; // Track the last update minute for each chart
 var eventCounts = {}; // Track counts per minute for events, warnings, errors with visibility settings
 
+// Function to create a new chart
 function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors) {
     var ctx = document.getElementById(canvasId);
     if (!ctx) {
@@ -9,6 +30,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         return;
     }
 
+    // Destroy the existing chart instance if it exists
     if (charts[canvasId]) {
         charts[canvasId].destroy();
     }
@@ -43,6 +65,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         }
     ];
 
+    // Create chart instance and store it in charts object
     charts[canvasId] = new Chart(ctx.getContext('2d'), {
         type: type,
         data: {
@@ -62,6 +85,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
     eventCounts[canvasId] = { events: 0, warnings: 0, errors: 0, showEvents, showWarnings, showErrors };
     console.log(`Chart initialized for canvas ID: ${canvasId} with type ${type}`);
 }
+
 
 function getCurrentMinute() {
     const now = new Date();
