@@ -111,6 +111,8 @@ namespace ApplicationLogSystem.Services
         // Get data from the external system using the token
         public async Task<string> GetDataAsync(string apiEndpoint, string token)
         {
+            _logger.LogDebug("Requesting data from: {ApiEndpoint} with token: {Token}", apiEndpoint, token);
+
             var requestMessage = new HttpRequestMessage(HttpMethod.Get, apiEndpoint);
             requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -118,12 +120,13 @@ namespace ApplicationLogSystem.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError("Failed to fetch data from external API. Status Code: {StatusCode}", response.StatusCode);
+                _logger.LogError("Failed to fetch data from external API. Status Code: {StatusCode}, Response: {Response}", response.StatusCode, await response.Content.ReadAsStringAsync());
                 throw new HttpRequestException("Failed to fetch data from external API.");
             }
 
             return await response.Content.ReadAsStringAsync();
         }
+
 
         // Fetch logs and store them in the database
         // Fetch logs and store them in the database
@@ -154,35 +157,44 @@ namespace ApplicationLogSystem.Services
         {
             await FetchAndStoreLogsForConnectorAsync(systemConnectorId);
         }
+
         private async Task FetchAndStoreLogsForConnectorAsync(int systemConnectorId)
         {
             _logger.LogInformation("SystemConnectorService: FetchAndStoreLogsAsync called.");
             try
             {
-                // Same logic as in your current FetchAndStoreLogsAsync method
+                // Hent systemConnector fra repository
                 var systemConnector = await _systemConnectorRepository.GetByIdAsync(systemConnectorId);
                 if (systemConnector == null)
                 {
                     throw new ArgumentException("Invalid SystemConnector ID");
                 }
 
+                // Autentificér og få token
                 var tokenResponse = await AuthenticateAsync(systemConnector.ApiEndpoint, systemConnector.Authentication);
                 string token = tokenResponse.AccessToken;
 
+                // Find sidste hændelse og starttidspunkt
                 var latestEvent = await _systemEventRepository.GetLatestEventByApiEndpointIdAsync(systemConnectorId);
-                DateTime startDate = latestEvent?.CreatedDate ?? new DateTime(2024, 10, 1);
+                DateTime startDate = latestEvent?.CreatedDate ?? new DateTime(2024, 10, 25);
                 int? lastFetchedId = latestEvent?.Id;
 
                 bool hasMoreData = true;
 
                 while (hasMoreData)
                 {
-                    string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate:yyyy-MM-ddTHH:mm:ss}";
+                    // Formater collectionApiEndpoint med startdato og eventuelt lastId
+                    string collectionApiEndpoint = $"{systemConnector.CollectionApiEndpoint}?from={startDate:yyyy-MM-ddTHH\\:mm\\:ss}";
+
                     if (lastFetchedId.HasValue)
                     {
                         collectionApiEndpoint += $"&lastId={lastFetchedId.Value}";
                     }
 
+                    // Log den fulde URL for debugging
+                    _logger.LogInformation("Fetching data from URL: {CollectionApiEndpoint}", collectionApiEndpoint);
+
+                    // Hent data fra API
                     var logsJson = await GetDataAsync(collectionApiEndpoint, token);
                     var systemEvents = JsonSerializer.Deserialize<List<SystemEvent>>(logsJson, new JsonSerializerOptions
                     {
@@ -203,10 +215,11 @@ namespace ApplicationLogSystem.Services
 
                     await SaveEventsInBatchesAsync(systemEvents);
 
+                    // Opdater startdato og lastFetchedId for næste anmodning
                     startDate = systemEvents.Max(evt => evt.CreatedDate);
                     lastFetchedId = systemEvents.Max(evt => evt.Id);
 
-                    await Task.Delay(1000);
+                    await Task.Delay(1000); // Pause mellem anmodninger for at undgå overbelastning
                 }
             }
             catch (Exception ex)
@@ -215,6 +228,7 @@ namespace ApplicationLogSystem.Services
                 throw;
             }
         }
+
 
 
 
