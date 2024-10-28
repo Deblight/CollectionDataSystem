@@ -1,6 +1,6 @@
 ﻿var charts = {};
 var lastUpdateMinute = {}; // Track the last update minute for each chart
-var eventCounts = {};       // Track counts per minute for events, warnings, errors with visibility settings
+var eventCounts = {}; // Track counts per minute for events, warnings, errors with visibility settings
 
 function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors) {
     var ctx = document.getElementById(canvasId);
@@ -13,37 +13,35 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         charts[canvasId].destroy();
     }
 
-    var datasets = [];
-    if (showEvents) {
-        datasets.push({
+    var datasets = [
+        {
             label: 'Events',
             data: eventData,
             backgroundColor: '#28a745',
             borderColor: '#28a745',
             borderWidth: 1,
-            fill: false
-        });
-    }
-    if (showWarnings) {
-        datasets.push({
+            fill: false,
+            hidden: !showEvents
+        },
+        {
             label: 'Warnings',
             data: warningData,
             backgroundColor: '#ffc107',
             borderColor: '#ffc107',
             borderWidth: 1,
-            fill: false
-        });
-    }
-    if (showErrors) {
-        datasets.push({
+            fill: false,
+            hidden: !showWarnings
+        },
+        {
             label: 'Errors',
             data: errorData,
             backgroundColor: '#dc3545',
             borderColor: '#dc3545',
             borderWidth: 1,
-            fill: false
-        });
-    }
+            fill: false,
+            hidden: !showErrors
+        }
+    ];
 
     charts[canvasId] = new Chart(ctx.getContext('2d'), {
         type: type,
@@ -61,16 +59,8 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
     });
 
     lastUpdateMinute[canvasId] = getCurrentMinute();
-    eventCounts[canvasId] = {
-        events: 0,
-        warnings: 0,
-        errors: 0,
-        showEvents: showEvents,
-        showWarnings: showWarnings,
-        showErrors: showErrors
-    };
-
-    console.log(`Chart initialized for canvas ID: ${canvasId} as ${type}`);
+    eventCounts[canvasId] = { events: 0, warnings: 0, errors: 0, showEvents, showWarnings, showErrors };
+    console.log(`Chart initialized for canvas ID: ${canvasId} with type ${type}`);
 }
 
 function getCurrentMinute() {
@@ -78,60 +68,45 @@ function getCurrentMinute() {
     return now.getHours() * 60 + now.getMinutes(); // Unique minute identifier (0-1439)
 }
 
-function updateChartForNewMinute(chartId) {
-    var chart = charts[chartId];
+function updateChartForNewMinute(chartId, intervalMinutes) {
+    const chart = charts[chartId];
     if (chart) {
-        var timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const currentMinute = getCurrentMinute();
 
-        // Push accumulated data for the past minute to the chart
+        // Check if it's the right time based on interval
+        if (currentMinute % intervalMinutes !== 0) return;
+
+        const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const chartData = eventCounts[chartId];
+
         chart.data.labels.push(timestamp);
-        chart.data.datasets[0]?.data.push(eventCounts[chartId].events);
-        chart.data.datasets[1]?.data.push(eventCounts[chartId].warnings);
-        chart.data.datasets[2]?.data.push(eventCounts[chartId].errors);
+        chart.data.datasets[0]?.data.push(chartData.events);
+        chart.data.datasets[1]?.data.push(chartData.warnings);
+        chart.data.datasets[2]?.data.push(chartData.errors);
 
-        // Reset counts for the new minute
-        eventCounts[chartId].events = 0;
-        eventCounts[chartId].warnings = 0;
-        eventCounts[chartId].errors = 0;
-        lastUpdateMinute[chartId] = getCurrentMinute();
+        chartData.events = 0;
+        chartData.warnings = 0;
+        chartData.errors = 0;
+        lastUpdateMinute[chartId] = currentMinute;
 
         chart.update();
+        console.log(`Chart ${chartId} updated at interval: ${intervalMinutes} minutes`);
     } else {
-        console.error(`Chart with ID ${chartId} not found for new minute update.`);
+        console.error(`Chart with ID ${chartId} not found for interval update.`);
     }
 }
 
-function updateChartData(chartId, update) {
-    var chart = charts[chartId];
-    if (!chart) {
-        console.error(`Chart with ID ${chartId} not found`);
-        return;
+function updateChartData(chartId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
+    const chartData = eventCounts[chartId];
+    const currentMinute = getCurrentMinute();
+
+    if (update.type === 1 && showEvents) chartData.events++;
+    if (update.type === 2 && showWarnings) chartData.warnings++;
+    if (update.type === 3 && showErrors) chartData.errors++;
+
+    if ((currentMinute % intervalMinutes === 0) && lastUpdateMinute[chartId] !== currentMinute) {
+        updateChartForNewMinute(chartId, intervalMinutes);
     }
 
-    var eventDate = new Date(update.createdDateLocal);
-    var currentMinute = getCurrentMinute();
-
-    // Retrieve chart-specific visibility settings
-    const { showEvents, showWarnings, showErrors } = eventCounts[chartId];
-
-    // Only aggregate data if the event type matches the chart settings
-    if (currentMinute === lastUpdateMinute[chartId]) {
-        if (update.type === 1 && showEvents) {
-            eventCounts[chartId].events++;
-        } else if (update.type === 2 && showWarnings) {
-            eventCounts[chartId].warnings++;
-        } else if (update.type === 3 && showErrors) {
-            eventCounts[chartId].errors++;
-        }
-    } else {
-        // Update chart for the new minute, then aggregate for this new minute if the event type matches
-        updateChartForNewMinute(chartId);
-        if (update.type === 1 && showEvents) {
-            eventCounts[chartId].events = 1;
-        } else if (update.type === 2 && showWarnings) {
-            eventCounts[chartId].warnings = 1;
-        } else if (update.type === 3 && showErrors) {
-            eventCounts[chartId].errors = 1;
-        }
-    }
+    console.log(`Accumulated data for chart ${chartId} with interval: ${intervalMinutes} minutes`, chartData);
 }
