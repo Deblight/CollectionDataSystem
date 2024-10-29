@@ -10,11 +10,11 @@ namespace InfrastructureLogSystem.DataContext
         {
             var optionsBuilder = new DbContextOptionsBuilder<DBContextModels>();
             //home
-            var connectionString = "Server=DESKTOP-THGA37E\\MSSQLSERVER02;Database=DatabaseLogSystem;Trusted_Connection=True;Encrypt=False;MultipleActiveResultSets=true";
+            //var connectionString = "Server=DESKTOP-THGA37E\\MSSQLSERVER02;Database=DatabaseLogSystem;Trusted_Connection=True;Encrypt=False;MultipleActiveResultSets=true";
 
             // Tilføj din databaseforbindelsesstreng her
             //work
-            //var connectionString = "Server=.;Database=DatabaseLogSystem;Trusted_Connection=True;Encrypt=False;MultipleActiveResultSets=true";
+            var connectionString = "Server=.;Database=DatabaseLogSystem;Trusted_Connection=True;Encrypt=False;MultipleActiveResultSets=true";
             optionsBuilder.UseSqlServer(connectionString);
 
             return new DBContextModels(optionsBuilder.Options);

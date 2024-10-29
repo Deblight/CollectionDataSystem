@@ -33,7 +33,8 @@ namespace ApplicationLogSystem.Command.SystemEvents
                 Source = command.Source,
                 ReferenceId = command.ReferenceId,
                 ApiEndpointId = command.ApiEndpointId,
-                Type = command.Type
+                Type = command.Type,
+                SystemConnectorName = command.SystemConnectorName
             };
 
             await _repository.AddAsync(systemEvent);
@@ -46,7 +47,9 @@ namespace ApplicationLogSystem.Command.SystemEvents
                 SystemEventId = systemEvent.SystemEventId,
                 Type = (int)systemEvent.Type,
                 ApiEndpointId = systemEvent.ApiEndpointId,
-                CreatedDateLocal = systemEvent.CreatedDateLocal
+                CreatedDateLocal = systemEvent.CreatedDateLocal,
+                SystemConnectorName = systemEvent.SystemConnectorName // Set SystemConnectorName from the related SystemConnector
+
             };
 
             await _notificationService.NotifySystemEventCreatedAsync(systemEventDto);

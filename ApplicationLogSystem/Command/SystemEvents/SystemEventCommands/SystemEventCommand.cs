@@ -15,6 +15,7 @@ namespace ApplicationLogSystem.Command.SystemEvents.SystemEventCommands
 
         public DateTime CreatedDate { get; set; }
         public DateTime CreatedDateLocal { get; set; } // Local time (computed)
+        public string SystemConnectorName { get; set; }
 
         public string Description { get; set; }
         public string Source { get; set; }

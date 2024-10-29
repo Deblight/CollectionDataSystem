@@ -221,7 +221,6 @@ namespace ApplicationLogSystem.Services
                 {
                     if (string.IsNullOrEmpty(evt.Title)) evt.Title = "Unknown Title";
                     if (string.IsNullOrEmpty(evt.Source)) evt.Source = "Unknown Source";
-
                     evt.CreatedDateLocal = DateTime.Now;
 
                     bool exists = await _systemEventRepository.ExistsByIdAsync(evt.Id);
@@ -229,6 +228,10 @@ namespace ApplicationLogSystem.Services
 
                     try
                     {
+                        // Retrieve SystemConnector name for ApiEndpointId
+                        var connector = await _systemConnectorRepository.GetByIdAsync(evt.ApiEndpointId);
+                        string systemConnectorName = connector?.Name ?? "Unknown Source";
+
                         var command = new SystemEventCommand
                         {
                             Id = evt.Id,
@@ -239,7 +242,8 @@ namespace ApplicationLogSystem.Services
                             Source = evt.Source,
                             ReferenceId = evt.ReferenceId,
                             ApiEndpointId = evt.ApiEndpointId,
-                            Type = evt.Type
+                            Type = evt.Type,
+                            SystemConnectorName = systemConnectorName // Set SystemConnectorName
                         };
 
                         await _systemEventCommandHandler.CreateAsync(command);
@@ -252,6 +256,7 @@ namespace ApplicationLogSystem.Services
                 }
             }
         }
+
 
 
 
