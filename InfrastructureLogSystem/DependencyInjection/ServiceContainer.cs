@@ -111,7 +111,8 @@ namespace InfrastructureLogSystem.DependencyInjection
             //services.AddScoped<ISystemEventPollingService, SystemEventPollingService>();
             services.AddScoped<INotificationService, SignalRNotificationService>();
 
-
+            //pulling of date history
+            services.AddScoped<ISystemEventServiceApplication, SystemEventServiceApplication>();
 
 
 

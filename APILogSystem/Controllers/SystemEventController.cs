@@ -1,13 +1,13 @@
 ﻿using ApplicationLogSystem.Command.SystemEvents.Interface;
 using ApplicationLogSystem.Command.SystemEvents.SystemEventCommands;
 using ApplicationLogSystem.Queries.SystemEvents.Interface;
+using ApplicationLogSystem.Services.Interface;
 using DomainLogSystem.Models;
-using InfrastructureLogSystem.SignalR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
 namespace WebApiLogSystem.Controllers
 {
@@ -17,13 +17,16 @@ namespace WebApiLogSystem.Controllers
     {
         private readonly ISystemEventHandler _systemEventHandler;
         private readonly ISystemEventQuery _systemEventQuery;
+        private readonly ISystemEventServiceApplication _systemEventService;
 
         public SystemEventController(
             ISystemEventHandler systemEventHandler,
-            ISystemEventQuery systemEventQuery)
+            ISystemEventQuery systemEventQuery,
+            ISystemEventServiceApplication systemEventService) // Inject the service here
         {
             _systemEventHandler = systemEventHandler;
             _systemEventQuery = systemEventQuery;
+            _systemEventService = systemEventService;
         }
 
         // POST: api/SystemEvent/Create
@@ -89,11 +92,9 @@ namespace WebApiLogSystem.Controllers
         {
             try
             {
-                // Set default date values if not provided
                 var startDate = StartDate ?? DateTime.MinValue;
                 var endDate = EndDate ?? DateTime.MaxValue;
 
-                // Fetch and filter system events by CreatedDate
                 var systemEvents = await _systemEventQuery.GetAllAsync();
                 var filteredSystemEvents = systemEvents
                     .Where(se => se.CreatedDate >= startDate && se.CreatedDate <= endDate)
@@ -103,26 +104,33 @@ namespace WebApiLogSystem.Controllers
             }
             catch (Exception ex)
             {
-                // Handle and log exceptions here if necessary
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
         }
-        [HttpPost("api/test/signalr")]
-        public async Task<IActionResult> TestSignalR([FromServices] IHubContext<LogHub> hubContext)
-        {
-            await hubContext.Clients.All.SendAsync("ReceiveSystemEventUpdate", new SystemEvent
-            {
-                SystemEventId = 9999,
-                Title = "Test Event",
-                CreatedDate = DateTime.UtcNow,
-                Source = "Manual",
-                ReferenceId = 123,
-                ApiEndpointId = 1,
-                Type = SystemEvent.SystemEventCategory.Event
-            });
 
-            return Ok("SignalR notification sent.");
+        // NEW: GET historical events by interval
+        [HttpGet("GetHistoricalEvents")]
+        public async Task<IActionResult> GetHistoricalEvents(
+    [FromQuery] DateTime? endTime,  // Nullable DateTime
+    [FromQuery] int intervalMinutes,
+    [FromQuery] int? apiEndpointId = null)
+        {
+            try
+            {
+                endTime ??= DateTime.UtcNow; // Brug nuværende tid, hvis endTime er null
+
+                var historicalEvents = await _systemEventService.GetHistoricalEventsAsync(
+                    endTime.Value, intervalMinutes, apiEndpointId);
+
+                return Ok(historicalEvents);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred: {ex.Message}");
+            }
         }
+
+
 
     }
 }

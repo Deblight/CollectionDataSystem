@@ -13,8 +13,10 @@ public interface ISystemEventRepository
     Task<DateTime?> GetLatestCreatedDateAsync(int systemConnectorId);
     Task<SystemEvent> GetLatestEventByApiEndpointIdAsync(int apiEndpointId);
     Task<IEnumerable<SystemEvent>> GetEventsByTimeRangeAsync(DateTime start, DateTime end, int? apiEndpointId = null);
-
-
+    Task<List<SystemSignalRDTO>> GetEventsByIntervalAsync(
+              DateTime startTime,
+               DateTime endTime,
+              int? apiEndpointId = null);
 
 }
 

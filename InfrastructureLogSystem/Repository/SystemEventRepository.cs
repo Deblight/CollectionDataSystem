@@ -82,6 +82,42 @@ namespace InfrastructureLogSystem.Repository
             return await query.ToListAsync();
         }
 
+        public async Task<List<SystemSignalRDTO>> GetEventsByIntervalAsync(
+            DateTime startTime,
+            DateTime endTime,
+            int? apiEndpointId = null)
+        {
+            // Query the events within the specified time range
+            var query = _context.SystemEvents
+                .Where(e => e.CreatedDateLocal >= startTime && e.CreatedDateLocal <= endTime);
+
+            // Filter by ApiEndpointId if specified
+            if (apiEndpointId.HasValue)
+            {
+                query = query.Where(e => e.ApiEndpointId == apiEndpointId.Value);
+            }
+
+            // Select events directly as SystemSignalRDTO objects, including SystemEventId
+            return await query
+                .OrderBy(e => e.CreatedDateLocal)
+                .Select(e => new SystemSignalRDTO
+                {
+                    SystemEventId = e.SystemEventId, // Inkluder SystemEventId
+                    Type = (int)e.Type,
+                    ApiEndpointId = e.ApiEndpointId,
+                    CreatedDateLocal = e.CreatedDateLocal,
+                    SystemConnectorName = e.ApiEndpoint.Name
+                })
+                .ToListAsync();
+        }
+
+
+
+
+
+
+
+
 
 
     }
