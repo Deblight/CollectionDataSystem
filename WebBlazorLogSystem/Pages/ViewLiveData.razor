@@ -108,19 +108,22 @@
         charts.Add(newChart);
         await InvokeAsync(StateHasChanged);
         await Task.Delay(100);
+        Console.WriteLine($"IntervalMinutes for chart: {intervalMinutes}");
 
         await JS.InvokeVoidAsync("createChart", selectedChartType, chartId,
-          historicalData.Select(d => d.Key).ToList(),
-          historicalData.Select(d => d.EventCount).ToList(),
-          historicalData.Select(d => d.WarningCount).ToList(),
-          historicalData.Select(d => d.ErrorCount).ToList(),
-          showEvents, showWarnings, showErrors);
+        historicalData.Select(d => d.Key).ToList(),
+        historicalData.Select(d => d.EventCount).ToList(),
+        historicalData.Select(d => d.WarningCount).ToList(),
+        historicalData.Select(d => d.ErrorCount).ToList(),
+        showEvents, showWarnings, showErrors, intervalMinutes); // Sørg for korrekt rækkefølge
+
 
         await JS.InvokeVoidAsync("initializeChartWithHistoricalData", chartId,
           historicalData.Select(d => d.Key).ToList(),
           historicalData.Select(d => d.EventCount).ToList(),
           historicalData.Select(d => d.WarningCount).ToList(),
           historicalData.Select(d => d.ErrorCount).ToList());
+
     }
 
     private async Task<List<TimeGroup>> FetchAndAggregateHistoricalData(DateTime endTime, int intervalMinutes)

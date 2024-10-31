@@ -2,8 +2,14 @@
 var lastUpdateMinute = {};
 var eventCounts = {}; // Track counts per minute for events, warnings, errors
 
+// Debug function to log update information
+function logUpdateInfo(message) {
+    const timestamp = new Date().toLocaleTimeString();
+    console.log(`[${timestamp}] ${message}`);
+}
+
 // Function to create a new chart and initialize it with historical data
-function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors) {
+function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors, intervalMinutes) {
     var ctx = document.getElementById(canvasId);
     if (!ctx) {
         console.error(`Canvas element with ID ${canvasId} not found!`);
@@ -63,8 +69,11 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
     });
 
     lastUpdateMinute[canvasId] = getCurrentMinute();
-    eventCounts[canvasId] = { events: 0, warnings: 0, errors: 0, showEvents, showWarnings, showErrors };
-    console.log(`Chart initialized for canvas ID: ${canvasId} with type ${type}`);
+    eventCounts[canvasId] = { events: 0, warnings: 0, errors: 0, showEvents, showWarnings, showErrors, intervalMinutes };
+    logUpdateInfo(`Chart initialized for canvas ID: ${canvasId} with type ${type} and interval ${intervalMinutes} minutes`);
+
+    // Start the timer for updating the chart at the specified interval
+    setInitialInterval(canvasId, intervalMinutes);
 }
 
 // Helper function to get the current minute of the day
@@ -73,49 +82,76 @@ function getCurrentMinute() {
     return now.getHours() * 60 + now.getMinutes();
 }
 
-// Update chart for a new minute based on the interval
+// Function to set up initial delay and ensure updates align with the start of each interval
+function setInitialInterval(chartId, intervalMinutes) {
+    const now = new Date();
+    const currentMinute = now.getMinutes();
+    const minutesToNextInterval = intervalMinutes - (currentMinute % intervalMinutes);
+    const secondsToNextInterval = (minutesToNextInterval * 60) - now.getSeconds();
+
+    logUpdateInfo(`Initial interval set for chart ${chartId} with interval ${intervalMinutes} minutes. Next update in ${secondsToNextInterval} seconds.`);
+
+    setTimeout(() => {
+        logUpdateInfo(`Initial update triggered for chart ${chartId} at the interval of ${intervalMinutes} minutes.`);
+        updateChartForNewMinute(chartId, intervalMinutes);
+        setInterval(() => updateChartForNewMinute(chartId, intervalMinutes), intervalMinutes * 60000);
+    }, secondsToNextInterval * 1000);
+}
+
+
+// Update chart for a new interval and trim older data
 function updateChartForNewMinute(chartId, intervalMinutes) {
     const chart = charts[chartId];
     if (chart) {
-        const currentMinute = getCurrentMinute();
+        const now = new Date();
+        const currentMinute = now.getHours() * 60 + now.getMinutes();
 
-        // Check if it's time to update the chart based on interval
-        if (currentMinute % intervalMinutes === 0 && lastUpdateMinute[chartId] !== currentMinute) {
-            const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        // Check if it's time for the next interval update
+        if ((currentMinute % intervalMinutes === 0) && (lastUpdateMinute[chartId] !== currentMinute)) {
+            const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             const chartData = eventCounts[chartId];
 
-            // Push accumulated data for the interval and reset counts
-            chart.data.labels.push(timestamp);
-            chart.data.datasets[0].data.push(chartData.events);
-            chart.data.datasets[1].data.push(chartData.warnings);
-            chart.data.datasets[2].data.push(chartData.errors);
+            // Log update details
+            logUpdateInfo(`Updating chart ${chartId} for new interval at ${timestamp}`);
 
-            // Trim to maximum 12 data points
-            if (chart.data.labels.length > 12) {
+            // Add new data point
+            chart.data.labels.push(timestamp);
+            chart.data.datasets[0]?.data.push(chartData.events);
+            chart.data.datasets[1]?.data.push(chartData.warnings);
+            chart.data.datasets[2]?.data.push(chartData.errors);
+
+            // Remove old data if necessary
+            const maxDataPoints = 12;
+            if (chart.data.labels.length > maxDataPoints) {
                 chart.data.labels.shift();
                 chart.data.datasets.forEach(dataset => dataset.data.shift());
             }
 
-            // Reset counts for the next interval
+            // Reset event counts
             chartData.events = 0;
             chartData.warnings = 0;
             chartData.errors = 0;
             lastUpdateMinute[chartId] = currentMinute;
 
+            // Update chart visually
             chart.update();
-            console.log(`Chart ${chartId} updated for new interval at ${timestamp}`);
+            logUpdateInfo(`Chart ${chartId} successfully updated at ${timestamp}`);
+        } else {
+            logUpdateInfo(`Skipping update for chart ${chartId} as it is not time yet.`);
         }
     } else {
         console.error(`Chart with ID ${chartId} not found for interval update.`);
     }
 }
 
+
+
 // Accumulate data and update chart for live updates from SignalR
-function updateChartData(chartId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
-    const chartData = eventCounts[chartId];
+function updateChartData(canvasId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
+    const chartData = eventCounts[canvasId];
 
     if (!chartData) {
-        console.error(`No event count data found for chart ${chartId}.`);
+        console.error(`No event count data found for chart ${canvasId}.`);
         return;
     }
 
@@ -126,48 +162,27 @@ function updateChartData(chartId, update, intervalMinutes, showEvents, showWarni
     if (update.type === 2 && showWarnings) chartData.warnings++;
     if (update.type === 3 && showErrors) chartData.errors++;
 
-    // Logging to confirm the updated counts
-    console.log(`Accumulated data for chart ${chartId}: Events: ${chartData.events}, Warnings: ${chartData.warnings}, Errors: ${chartData.errors}`);
+    // Log each update
+    logUpdateInfo(`Accumulated data for chart ${canvasId}: Events: ${chartData.events}, Warnings: ${chartData.warnings}, Errors: ${chartData.errors}`);
 
     // Trigger interval update if needed
-    if (currentMinute % intervalMinutes === 0 && lastUpdateMinute[chartId] !== currentMinute) {
-        updateChartForNewMinute(chartId, intervalMinutes);
+    if (currentMinute % intervalMinutes === 0 && lastUpdateMinute[canvasId] !== currentMinute) {
+        updateChartForNewMinute(canvasId, intervalMinutes);
     }
 }
 
 // Initialize chart with aggregated historical data
-function initializeChartWithHistoricalData(chartId, labels, eventData, warningData, errorData) {
-    const chart = charts[chartId];
+function initializeChartWithHistoricalData(canvasId, labels, eventData, warningData, errorData) {
+    const chart = charts[canvasId];
     if (chart) {
-        // Debug logs to check data before assignment
-        console.log("Initializing chart with data:");
-        console.log("Labels:", labels);
-        console.log("Events Data:", eventData);
-        console.log("Warnings Data:", warningData);
-        console.log("Errors Data:", errorData);
-
-        // Check data lengths to ensure they match
-        if (labels.length === eventData.length && eventData.length === warningData.length && warningData.length === errorData.length) {
-            console.log("Data arrays are of matching length.");
-        } else {
-            console.error("Data arrays length mismatch:", {
-                labels: labels.length,
-                events: eventData.length,
-                warnings: warningData.length,
-                errors: errorData.length
-            });
-        }
-
-        // Assign data to chart
+        logUpdateInfo(`Initializing chart ${canvasId} with historical data.`);
         chart.data.labels = labels;
         chart.data.datasets[0].data = eventData;
         chart.data.datasets[1].data = warningData;
         chart.data.datasets[2].data = errorData;
-
-        // Update chart and confirm initialization
         chart.update();
-        console.log(`Chart ${chartId} initialized with historical data.`);
+        logUpdateInfo(`Chart ${canvasId} initialized with historical data.`);
     } else {
-        console.error(`Chart with ID ${chartId} not found for historical data initialization.`);
+        console.error(`Chart with ID ${canvasId} not found for historical data initialization.`);
     }
 }
