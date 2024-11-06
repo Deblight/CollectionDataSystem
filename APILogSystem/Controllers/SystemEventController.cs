@@ -88,7 +88,10 @@ namespace WebApiLogSystem.Controllers
 
         // GET: api/SystemEvent/GetAll
         [HttpGet("GetAll")]
-        public async Task<IActionResult> GetAllSystemEvents([FromQuery] DateTime? StartDate, [FromQuery] DateTime? EndDate)
+        public async Task<IActionResult> GetAllSystemEvents(
+     [FromQuery] DateTime? StartDate,
+     [FromQuery] DateTime? EndDate,
+     [FromQuery] bool useLocalDate = false) // Ny parameter til at vælge dato
         {
             try
             {
@@ -97,7 +100,9 @@ namespace WebApiLogSystem.Controllers
 
                 var systemEvents = await _systemEventQuery.GetAllAsync();
                 var filteredSystemEvents = systemEvents
-                    .Where(se => se.CreatedDate >= startDate && se.CreatedDate <= endDate)
+                    .Where(se => useLocalDate
+                        ? se.CreatedDateLocal >= startDate && se.CreatedDateLocal <= endDate
+                        : se.CreatedDate >= startDate && se.CreatedDate <= endDate)
                     .ToList();
 
                 return Ok(filteredSystemEvents);
@@ -107,6 +112,7 @@ namespace WebApiLogSystem.Controllers
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
         }
+
 
         // NEW: GET historical events by interval
         [HttpGet("GetHistoricalEvents")]
@@ -130,6 +136,36 @@ namespace WebApiLogSystem.Controllers
             }
         }
 
+
+        // NEW: GET events for graph display by time range
+        [HttpGet("GetGraphDataByTimeRange")]
+        public async Task<IActionResult> GetGraphDataByTimeRange(
+     [FromQuery] DateTime? startTime,
+     [FromQuery] DateTime? endTime,
+     [FromQuery] int? apiEndpointId = null,
+     [FromQuery] bool useLocalDate = false) // Ny parameter til at vælge dato
+        {
+            try
+            {
+                if (startTime == null || endTime == null)
+                {
+                    return BadRequest("Start time and end time must be provided.");
+                }
+
+                var events = await _systemEventQuery.GetEventsByTimeRangeAsync(startTime.Value, endTime.Value, apiEndpointId, useLocalDate);
+
+                if (events == null || !events.Any())
+                {
+                    return NotFound("No events found in the specified time range.");
+                }
+
+                return Ok(events);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred: {ex.Message}");
+            }
+        }
 
 
     }

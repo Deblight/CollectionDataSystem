@@ -11,5 +11,10 @@ namespace ApplicationLogSystem.Queries.SystemEvents.Interface
     {
         Task<SystemEventQuery> GetByIdAsync(int systemEventId);
         Task<List<SystemEventQuery>> GetAllAsync();
+        Task<List<SystemEventQueryGrafData>> GetEventsByTimeRangeAsync(
+            DateTime start,
+            DateTime end,
+            int? apiEndpointId = null,
+            bool useLocalDate = false);
     }
 }

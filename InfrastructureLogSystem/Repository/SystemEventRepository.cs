@@ -40,8 +40,11 @@ namespace InfrastructureLogSystem.Repository
 
         public async Task<List<SystemEvent>> GetAllAsync()
         {
-            return await _context.SystemEvents.ToListAsync();
+            return await _context.SystemEvents
+                .Include(se => se.ApiEndpoint) // Inkluderer relateret SystemConnector-data
+                .ToListAsync();
         }
+
 
         public async Task UpdateAsync(SystemEvent systemEvent)
         {
@@ -110,12 +113,6 @@ namespace InfrastructureLogSystem.Repository
                 })
                 .ToListAsync();
         }
-
-
-
-
-
-
 
 
 

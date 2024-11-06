@@ -47,16 +47,45 @@ namespace ApplicationLogSystem.Queries.SystemEvents.SystemEventQueries
             return systemEvents.Select(systemEvent => new SystemEventQuery
             {
                 SystemEventId = systemEvent.SystemEventId,
-                Id = systemEvent.Id, // Include DanId
+                Id = systemEvent.Id,
                 Type = systemEvent.Type,
-                CreatedDate = systemEvent.CreatedDate, // UTC Date
-                CreatedDateLocal = systemEvent.CreatedDateLocal, // Local Date
+                CreatedDate = systemEvent.CreatedDate,
+                CreatedDateLocal = systemEvent.CreatedDateLocal,
                 Title = systemEvent.Title,
                 Description = systemEvent.Description,
                 Source = systemEvent.Source,
                 ReferenceId = systemEvent.ReferenceId,
-                ApiEndpointId = systemEvent.ApiEndpointId
+                ApiEndpointId = systemEvent.ApiEndpointId,
+                SystemConnectorName = systemEvent.ApiEndpoint?.Name ?? "Unknown" // Standardværdi, hvis ApiEndpoint er null
             }).ToList();
         }
+
+
+
+        public async Task<List<SystemEventQueryGrafData>> GetEventsByTimeRangeAsync(
+     DateTime start,
+     DateTime end,
+     int? apiEndpointId = null,
+     bool useLocalDate = false) // Ny parameter
+        {
+            var systemEvents = await _repository.GetEventsByTimeRangeAsync(start, end, apiEndpointId);
+
+            return systemEvents
+                .Where(e => e.Title != null && e.Description != null && e.Source != null) // Filtrér events med `null`-felter væk
+                .Where(e => useLocalDate ? e.CreatedDateLocal >= start && e.CreatedDateLocal <= end : e.CreatedDate >= start && e.CreatedDate <= end) // Filtrer efter den ønskede dato
+                .Select(systemEvent => new SystemEventQueryGrafData
+                {
+                    SystemEventId = systemEvent.SystemEventId,
+                    Type = systemEvent.Type,
+                    CreatedDateLocal = systemEvent.CreatedDateLocal,
+                    ApiEndpointId = systemEvent.ApiEndpointId,
+                    SystemConnectorName = systemEvent.ApiEndpoint?.Name // Udfyld `SystemConnectorName`, hvis det er tilgængeligt
+                })
+                .ToList();
+        }
+
+
+
+
     }
 }

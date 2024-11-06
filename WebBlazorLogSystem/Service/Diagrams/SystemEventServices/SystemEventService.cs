@@ -76,6 +76,40 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
                 return new List<SystemSignalRDTOUI>();
             }
         }
+        public async Task<List<SystemEventWeb>> GetGraphDataByTimeRangeAsync(DateTime startTime, DateTime endTime, int? apiEndpointId = null, bool useLocalDate = false)
+        {
+            try
+            {
+                // Define query parameters
+                var queryParams = new Dictionary<string, string>
+                {
+                    { "startTime", startTime.ToString("yyyy-MM-ddTHH:mm:ss") },
+                    { "endTime", endTime.ToString("yyyy-MM-ddTHH:mm:ss") },
+                    { "useLocalDate", useLocalDate.ToString().ToLower() } // Convert to "true" or "false"
+                };
 
+                if (apiEndpointId.HasValue)
+                {
+                    queryParams.Add("apiEndpointId", apiEndpointId.Value.ToString());
+                }
+
+                var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/SystemEvent/GetGraphDataByTimeRange", queryParams);
+
+                // Fetch data from API
+                var graphDataEvents = await _httpClient.GetFromJsonAsync<List<SystemEventWeb>>(uri);
+
+                return graphDataEvents ?? new List<SystemEventWeb>();
+            }
+            catch (HttpRequestException httpEx)
+            {
+                Console.WriteLine($"HTTP error fetching graph data events: {httpEx.Message}");
+                return new List<SystemEventWeb>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error fetching graph data events: {ex.Message}");
+                return new List<SystemEventWeb>();
+            }
+        }
     }
 }
