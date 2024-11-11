@@ -1,16 +1,31 @@
-﻿/* CSS for grid layout */
-    .chart-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-        gap: 20px;
+﻿.chart-grid {
+    display: grid;
+    gap: 20px;
+    width: 100%;
+    /* Fire kolonner giver fleksibilitet til medium + small eller tre small */
+    grid-template-columns: repeat(4, 1fr); /* Maks fire kolonner */
+}
+
+.chart-container {
+    border: 1px solid #ccc;
+    padding: 15px;
+    border-radius: 8px;
+    background-color: #f9f9f9;
+    height: 75vh; /* Ens højde for alle grafer */
+}
+
+    /* Small graf: Fylder 1/4 af bredden, op til tre side om side */
+    .chart-container.small {
+        grid-column: span 1;
     }
 
-    .chart-container {
-        border: 1px solid #ccc;
-        padding: 15px;
-        border-radius: 8px;
-        background-color: #f9f9f9;
+    /* Medium graf: Fylder 3/4 af bredden, så der er plads til én small ved siden af */
+    .chart-container.medium {
+        grid-column: span 2;
     }
-    #chartTitle {
-        width:466px !important;
+
+    /* Large graf: Fylder altid hele bredden og placeres alene */
+    .chart-container.large {
+        width: 100%;
+        grid-column: 1 / -1; /* Fylder hele rækken */
     }

@@ -61,6 +61,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false, // Fylder hele containerens højde og bredde
             scales: {
                 x: { title: { text: 'Time', display: true } },
                 y: { title: { text: 'Event Count', display: true }, beginAtZero: true, ticks: { stepSize: 1 } }
@@ -74,6 +75,14 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
 
     // Start the timer for updating the chart at the specified interval
     setInitialInterval(canvasId, intervalMinutes);
+}
+
+
+function deleteChart(chartId) {
+    if (charts[chartId]) {
+        charts[chartId].destroy(); // Ødelæg Chart.js instansen
+        delete charts[chartId]; // Fjern grafen fra charts-objektet
+    }
 }
 
 // Helper function to get the current minute of the day
@@ -97,6 +106,9 @@ function setInitialInterval(chartId, intervalMinutes) {
         setInterval(() => updateChartForNewMinute(chartId, intervalMinutes), intervalMinutes * 60000);
     }, secondsToNextInterval * 1000);
 }
+
+
+// Kald denne funktion, når et diagram tilføjes eller fjernes
 
 
 // Update chart for a new interval and trim older data

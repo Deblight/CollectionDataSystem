@@ -11,7 +11,7 @@
         public bool ShowEvents { get; set; } = true;
         public bool ShowWarnings { get; set; } = true;
         public bool ShowErrors { get; set; } = true;
-
+        public string ChartSize { get; set; }
         public int? LastUpdateMinute { get; set; }
 
         // New property to store the selected source for the chart
