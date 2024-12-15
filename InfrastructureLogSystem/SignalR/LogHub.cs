@@ -2,62 +2,51 @@
 using DomainLogSystem.Models;
 using System.Threading.Tasks;
 using ApplicationLogSystem.Services.ServiceModel;
+using System.Text.Json;
+using ApplicationLogSystem.Services.Interface;
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 
 namespace InfrastructureLogSystem.SignalR
 {
     public class LogHub : Hub
     {
-        // Method to send updates to clients
-        public async Task SendLogUpdate(Log log)
+        private readonly ILogger<LogHub> _logger;
+        private static readonly ConcurrentDictionary<string, int> ActiveClients = new();
+        private readonly ILiveEventService _liveEventService;
+
+        public LogHub(ILiveEventService liveEventService, ILogger<LogHub> logger)
         {
-            await Clients.All.SendAsync("ReceiveLogUpdate", log);
+            _liveEventService = liveEventService;
+            _logger = logger;
         }
 
-        // Original method to send SystemEvent updates
-        public async Task SendSystemEventUpdate(SystemEvent systemEvent)
-        {
-            await Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEvent);
-        }
-
-        // Method to send SystemEvent updates with SystemSignalRDTO
-        public async Task SendSystemEventDTOUpdate(SystemSignalRDTO systemEventUpdate)
-        {
-            await Clients.All.SendAsync("ReceiveSystemEventDTOUpdate", systemEventUpdate);  // Renamed client method for clarity
-        }
-
-        // Optional: Override OnConnectedAsync to track connections
         public override async Task OnConnectedAsync()
         {
+            ActiveClients.TryAdd(Context.ConnectionId, 1);
             Console.WriteLine($"Client connected: {Context.ConnectionId}");
             await base.OnConnectedAsync();
         }
 
         public override async Task OnDisconnectedAsync(Exception exception)
         {
-            Console.WriteLine($"Client disconnected: {Context.ConnectionId}, Reason: {exception?.Message}");
-            if (exception != null)
-            {
-                Console.WriteLine($"Exception stack trace: {exception.StackTrace}");
-            }
+            ActiveClients.TryRemove(Context.ConnectionId, out _);
+            Console.WriteLine($"Client disconnected: {Context.ConnectionId}");
             await base.OnDisconnectedAsync(exception);
         }
 
-        // Test code in LogHub to simulate sending an update
-        public async Task TestSendSystemEventUpdate()
-        {
-            var testEvent = new SystemEvent
-            {
-                SystemEventId = 9999,
-                Title = "Test Event",
-                CreatedDate = DateTime.UtcNow,
-                Source = "TestSource",
-                Type = SystemEvent.SystemEventCategory.Event,
-                Description = "This is a test event",
-                ReferenceId = 1,
-                ApiEndpointId = 1
-            };
+        public static bool HasActiveClients() => ActiveClients.Count > 0;
 
-            await Clients.All.SendAsync("ReceiveSystemEventUpdate", testEvent);
+        public async Task RequestLiveUpdates(int intervalMinutes)
+        {
+            Console.WriteLine($"Client {Context.ConnectionId} requested live updates every {intervalMinutes} minutes.");
+
+            _logger.LogInformation("RequestLiveUpdates called by Client={ClientId} with IntervalMinutes={IntervalMinutes}",
+                Context.ConnectionId, intervalMinutes);
+
+            await _liveEventService.StartLiveUpdatesAsync(intervalMinutes);
         }
+
     }
+
 }

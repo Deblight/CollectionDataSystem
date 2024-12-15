@@ -106,13 +106,17 @@ namespace InfrastructureLogSystem.DependencyInjection
             // Register Services
             services.AddScoped<ISystemConnectorService, SystemConnectorService>();
 
-
-            // SignalR and Polling Services
-            //services.AddScoped<ISystemEventPollingService, SystemEventPollingService>();
-            services.AddScoped<INotificationService, SignalRNotificationService>();
+            //flexibel data med createddate lokal og createddate
+            services.AddScoped<IFlexibelDateHandler, FlexibelDateHandler>();
+            services.AddScoped<IAPIIDGetService, APIIDGetService>();
 
             //pulling of date history
+            services.AddScoped<ILiveEventService, LiveEventService>();
             services.AddScoped<ISystemEventServiceApplication, SystemEventServiceApplication>();
+            services.AddScoped<INotificationService, SignalRNotificationService>();
+          
+
+
 
 
 

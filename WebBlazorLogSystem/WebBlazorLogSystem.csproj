@@ -10,11 +10,13 @@
 	<ItemGroup>
 	  <Content Remove="wwwroot\OwnJS\DarkMode.js" />
 	  <Content Remove="wwwroot\OwnJS\LiveDataScript.js" />
+	  <Content Remove="wwwroot\OwnJS\StaticDataChart.js" />
 	</ItemGroup>
 
 	<ItemGroup>
 	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\DarkMode.js" />
 	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\LiveDataScript.js" />
+	  <_ContentIncludedByDefault Remove="wwwroot\OwnJS\StaticDataChart.js" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -41,6 +43,7 @@
 	<ItemGroup>
 	  <None Include="wwwroot\OwnJS\DarkMode.js" />
 	  <None Include="wwwroot\OwnJS\LiveDataScript.js" />
+	  <None Include="wwwroot\OwnJS\StaticDataChart.js" />
 	</ItemGroup>
 
 </Project>

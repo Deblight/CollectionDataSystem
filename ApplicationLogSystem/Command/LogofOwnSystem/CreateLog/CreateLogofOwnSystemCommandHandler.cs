@@ -36,16 +36,7 @@ namespace ApplicationLogSystem.Command.LogofOwnSystem.CreateLog
 
                 var result = await _logRepository.AddAsync(log);
 
-                try
-                {
-                    // Notify clients of the new log entry
-                    await _notificationService.NotifyLogCreatedAsync(log);
-                }
-                catch (Exception notifyEx)
-                {
-                    // Hvis der opstår en fejl under notifikationen, logges den til en fallback-metode eller systemlog
-                    Console.WriteLine($"Error notifying clients: {notifyEx.Message}");
-                }
+              
 
                 return result;
             }

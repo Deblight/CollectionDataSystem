@@ -8,13 +8,13 @@ namespace ApplicationLogSystem.Services.ServiceModel
 {
     public class SystemSignalRDTO
     {
-        public int SystemEventId { get; set; }
-        public int Type { get; set; }
-        public int ApiEndpointId { get; set; }
-        public DateTime CreatedDateLocal { get; set; }
+        public DateTime IntervalStart { get; set; } // Starttid for intervallet
+        public int Type { get; set; }               // Hændelsestype (event, warning, error)
+        public int Count { get; set; }              // Antal hændelser i intervallet
+        public int ApiEndpointId { get; set; }      // ID for API endpoint
+        public string SystemConnectorName { get; set; } // Navn for frontend-visning
+        public int SystemEventId { get; set; } // Add this if needed
 
-        // Add SystemConnectorName for frontend display
-        public string SystemConnectorName { get; set; }
     }
 
 }

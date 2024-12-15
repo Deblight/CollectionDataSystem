@@ -1,29 +1,17 @@
-﻿@page "/viewData"
-@inject ISystemEventService SystemEventService
+﻿@page "/historicalData"
 @inject IJSRuntime JS
-
+@inject ISystemEventService SystemEventService
 @attribute [Authorize]
-<h3>Data View and Charts</h3>
 
-<div class="container mt-4">
-    <!-- Button to Open Modal -->
-    <div class="col-md-6">
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#chartSettingsModal">Open Chart Settings</button>
-    </div>
+<h3>Historical Data - Charts</h3>
+<link href="/css/DataView/LogDiagramStyling.css" rel="stylesheet" />
+<script src="OwnJS/StaticDataChart.js"></script>
 
-    <!-- Chart Display Area -->
-    <div class="chart-container mt-4">
-        @foreach (var chart in charts)
-        {
-            <div class="chart-item">
-                <h4>@chart.ChartTitle</h4>
-                <canvas id="@chart.ChartId" width="400" height="300" class="mt-3"></canvas>
-            </div>
-        }
-    </div>
+<div class="col-md-6">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#chartSettingsModal">Open Chart Settings</button>
 </div>
 
-<!-- Modal Definition for Chart Settings -->
+<!-- Modal for Chart Settings -->
 <div class="modal fade" id="chartSettingsModal" tabindex="-1" aria-labelledby="chartSettingsModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -51,6 +39,20 @@
                     <label for="endDate">End Date</label>
                     <input type="datetime-local" @bind="endDate" class="form-control" id="endDate" />
                 </div>
+                <div class="form-group mt-3">
+                    <label for="apiEndpointId">API Endpoint</label>
+                    <select class="form-select" id="apiEndpointId" @onchange="OnApiEndpointChanged">
+                        <option value="">Select API Endpoint</option>
+                        @foreach (var endpoint in apiEndpoints)
+                        {
+                            <option value="@endpoint.ApiEndpointId" selected="@(endpoint.ApiEndpointId == selectedApiEndpointId)">@endpoint.SystemConnectorName</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group mt-3">
+                    <label for="useLocalDate">Use Local Date</label>
+                    <input type="checkbox" @bind="useLocalDate" id="useLocalDate" />
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -60,37 +62,127 @@
     </div>
 </div>
 
+<div class="chart-grid mt-4">
+    @foreach (var chart in charts)
+    {
+        <div class="chart-container medium">
+            <h4>@chart.ChartTitle</h4>
+            <button class="btn btn-danger btn-sm" @onclick="() => DeleteChart(chart.ChartId)">Delete</button>
+            <canvas id="@chart.ChartId" class="mt-3"></canvas>
+        </div>
+    }
+</div>
+
 @code {
-    // List to store charts
-    private List<ChartModelStatic> charts = new List<ChartModelStatic>();
     private string chartTitle;
-    private string selectedChartType = "bar";
+    private string selectedChartType = "line";
     private DateTime? startDate;
     private DateTime? endDate;
+    private int? selectedApiEndpointId;
+    private bool useLocalDate = true;
+    private List<ChartModelStatic> charts = new();
+    private List<ApiEndpointWeb> apiEndpoints = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        apiEndpoints = await SystemEventService.GetApiEndpointsAsync();
+    }
+
+    private void OnApiEndpointChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int apiEndpointId))
+        {
+            selectedApiEndpointId = apiEndpointId;
+        }
+        else
+        {
+            selectedApiEndpointId = null;
+        }
+    }
 
     private async Task AddChart()
     {
-        // Create new chart with unique ID and user inputs
+        if (string.IsNullOrEmpty(chartTitle) || !startDate.HasValue || !endDate.HasValue || !selectedApiEndpointId.HasValue)
+        {
+            Console.WriteLine("Invalid input data for the chart.");
+            return;
+        }
+
+        var chartId = Guid.NewGuid().ToString();
+
+        // Hent dynamiske data fra API
+        var dynamicData = await SystemEventService.GetFlexibelDateEventsAsync(startDate.Value, endDate.Value, useLocalDate, selectedApiEndpointId);
+
+        if (dynamicData == null || !dynamicData.Any())
+        {
+            Console.WriteLine("No data returned from API.");
+            return;
+        }
+
+        Console.WriteLine("Raw Data:");
+        foreach (var item in dynamicData)
+        {
+            Console.WriteLine($"CreatedDate: {item.CreatedDate}, CreatedDateLocal: {item.CreatedDateLocal}, Type: {item.Type}, Count: {item.Count}");
+        }
+
+        // Gruppér data
+        var groupedData = dynamicData
+            .GroupBy(d => useLocalDate ? d.CreatedDateLocal.Date : d.CreatedDate.Date)
+            .Select(g => new
+            {
+                Label = g.Key.ToString("yyyy-MM-dd HH:mm"),
+                Events = g.Where(x => x.Type == 1).Sum(x => x.Count),
+                Warnings = g.Where(x => x.Type == 2).Sum(x => x.Count),
+                Errors = g.Where(x => x.Type == 3).Sum(x => x.Count)
+            })
+            .ToList();
+
+        if (!groupedData.Any())
+        {
+            Console.WriteLine("No grouped data available for the chart.");
+            return;
+        }
+
         var newChart = new ChartModelStatic
             {
-                ChartId = Guid.NewGuid().ToString(),
-                ChartTitle = chartTitle ?? "New Chart",
+                ChartId = chartId,
+                ChartTitle = chartTitle,
                 ChartType = selectedChartType,
-                StartDate = startDate,
-                EndDate = endDate
+                Labels = groupedData.Select(d => d.Label).ToList(),
+                Data = groupedData.Select(d => d.Events).ToList(),
+                ShowEvents = true,
+                ShowWarnings = true,
+                ShowErrors = true
             };
 
         charts.Add(newChart);
 
-        // Render the chart in JavaScript after adding it to the list
-        await JS.InvokeVoidAsync("renderChart", newChart.ChartId, newChart.ChartType, newChart.StartDate, newChart.EndDate);
-
-        // Reset the modal inputs
-        chartTitle = null;
-        startDate = null;
-        endDate = null;
-
-        // Update the UI
+        // Sørg for, at DOM-opdateringen er fuldført
         await InvokeAsync(StateHasChanged);
+        await Task.Delay(100); // Vent lidt, for at sikre DOM'en er opdateret
+
+        // Initialiser grafen
+        await JS.InvokeVoidAsync("createChart", selectedChartType, chartId,
+            newChart.Labels,
+            groupedData.Select(d => d.Events).ToList(),
+            groupedData.Select(d => d.Warnings).ToList(),
+            groupedData.Select(d => d.Errors).ToList(),
+            newChart.ShowEvents, newChart.ShowWarnings, newChart.ShowErrors);
+
+        Console.WriteLine($"Chart {chartId} added with dynamic data.");
+    }
+
+
+
+
+    private async Task DeleteChart(string chartId)
+    {
+        var chartToRemove = charts.FirstOrDefault(chart => chart.ChartId == chartId);
+        if (chartToRemove != null)
+        {
+            charts.Remove(chartToRemove);
+            await JS.InvokeVoidAsync("deleteChart", chartId);
+            StateHasChanged();
+        }
     }
 }

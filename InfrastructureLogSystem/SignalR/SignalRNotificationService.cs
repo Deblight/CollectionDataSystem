@@ -1,9 +1,11 @@
 ﻿using ApplicationLogSystem.Command.LogofOwnSystem.Interface;
-using ApplicationLogSystem.Services;
+using ApplicationLogSystem.Services.Interface;
+using ApplicationLogSystem.Services.ServiceModel;
 using DomainLogSystem.Models;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using System.Threading.Tasks;
-using ApplicationLogSystem.Services.ServiceModel;
+
 namespace InfrastructureLogSystem.SignalR
 {
     public class SignalRNotificationService : INotificationService
@@ -15,25 +17,16 @@ namespace InfrastructureLogSystem.SignalR
             _logHubContext = logHubContext;
         }
 
-        public async Task NotifyLogCreatedAsync(Log log)
+        public async Task NotifySystemEventDTOAsync(SystemSignalRDTO systemEventUpdate)
         {
-            await _logHubContext.Clients.All.SendAsync("ReceiveLogUpdate", log);
-        }
-
-        // Update this method to use SystemSignalRDTO
-        public async Task NotifySystemEventCreatedAsync(SystemSignalRDTO systemEventUpdate)
-        {
-            try
+            if (!LogHub.HasActiveClients())
             {
-                Console.WriteLine($"Sending SignalR notification for SystemEventId: {systemEventUpdate.SystemEventId}");
-                await _logHubContext.Clients.All.SendAsync("ReceiveSystemEventUpdate", systemEventUpdate);
+                Console.WriteLine("No active clients. Skipping SignalR notification.");
+                return;
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending SignalR notification: {ex.Message}");
-            }
+
+            await _logHubContext.Clients.All.SendAsync("ReceiveSystemEventDTOUpdate", systemEventUpdate);
         }
-
-
     }
+
 }

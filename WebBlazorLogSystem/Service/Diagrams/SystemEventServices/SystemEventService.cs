@@ -1,4 +1,5 @@
 ﻿using System.Net.Http.Json;
+using System.Text.Json;
 using ApplicationLogSystem.Services.ServiceModel;
 using Microsoft.AspNetCore.WebUtilities;
 using WebBlazorLogSystem.Models;
@@ -13,6 +14,11 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
         public SystemEventService(HttpClient httpClient)
         {
             _httpClient = httpClient;
+        }
+        public async Task<List<ApiEndpointWeb>> GetApiEndpointsAsync()
+        {
+            return await _httpClient.GetFromJsonAsync<List<ApiEndpointWeb>>("https://localhost:7173/api/SystemEvent/GetApiEndpoints")
+                   ?? new List<ApiEndpointWeb>();
         }
 
         public async Task<List<SystemEventWeb>> GetSystemEvents(DateTime startDate, DateTime endDate)
@@ -111,5 +117,57 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
                 return new List<SystemEventWeb>();
             }
         }
+
+        public async Task<List<SystemEventStatic>> GetFlexibelDateEventsAsync(DateTime startDate, DateTime endDate, bool useCreatedDateLocal, int? apiEndpointId = null)
+        {
+            try
+            {
+                // Byg forespørgsels-URL'en
+                var queryParams = new Dictionary<string, string>
+        {
+            { "startDate", startDate.ToString("o") },
+            { "endDate", endDate.ToString("o") },
+            { "useCreatedDateLocal", useCreatedDateLocal.ToString().ToLower() }
+        };
+
+                if (apiEndpointId.HasValue)
+                {
+                    queryParams.Add("apiEndpointId", apiEndpointId.Value.ToString());
+                }
+
+                var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/SystemEvent/FlexibelDate", queryParams);
+                Console.WriteLine($"Constructed URI: {uri}");
+
+                // Send API-kaldet
+                var response = await _httpClient.GetAsync(uri);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var rawResponse = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"Raw Response Body: {rawResponse}");
+
+                    // Deserialiser JSON til FlexibelDateResponse
+                    var result = JsonSerializer.Deserialize<FlexibelDateResponse>(rawResponse, new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true // Håndter forskelle i case
+                    });
+
+                    return result?.Events ?? new List<SystemEventStatic>();
+                }
+
+                Console.WriteLine($"HTTP Error: {response.StatusCode}");
+                return new List<SystemEventStatic>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error fetching data: {ex.Message}");
+                return new List<SystemEventStatic>();
+            }
+        }
+
     }
+
+
+
 }
+

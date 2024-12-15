@@ -285,7 +285,7 @@ namespace ApplicationLogSystem.Services
                             SystemConnectorName = systemConnectorName // Tilføj SystemConnectorName
                         };
 
-                        await _systemEventCommandHandler.CreateAsync(command);
+                        await _systemEventCommandHandler.CreateEvent(command);
                     }
                     catch (Exception ex)
                     {

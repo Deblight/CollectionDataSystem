@@ -9,7 +9,7 @@ namespace ApplicationLogSystem.Command.SystemEvents.Interface
 {
     public interface ISystemEventHandler
     {
-        Task<int> CreateAsync(SystemEventCommand command);
+        Task CreateEvent(SystemEventCommand command);
         Task<bool> UpdateAsync(SystemEventCommand command);
         Task<bool> DeleteAsync(int systemEventId);
     }

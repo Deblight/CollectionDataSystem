@@ -2,10 +2,11 @@
 {
     public class SystemSignalRDTOUI
     {
-        public int SystemEventId { get; set; }
+        public DateTime IntervalStart { get; set; }
         public int Type { get; set; }
+        public int Count { get; set; }
         public int ApiEndpointId { get; set; }
-        public DateTime CreatedDateLocal { get; set; }
-        public string SystemConnectorName { get; set; } // Add SystemConnectorName for frontend filtering
+        public string SystemConnectorName { get; set; }
+        public int SystemEventId { get; set; }
     }
 }

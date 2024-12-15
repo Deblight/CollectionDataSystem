@@ -75,19 +75,17 @@
         </div>
     </div>
 </div>
+
 <div class="chart-grid mt-4">
     @foreach (var chart in charts)
     {
         <div class="chart-container @(chart.ChartSize)">
-            <h4>@chart.ChartTitle</h4>            <!-- Slet-knap -->
+            <h4>@chart.ChartTitle</h4>
             <button class="btn btn-danger btn-sm" @onclick="() => DeleteChart(chart.ChartId)">Delete</button>
             <canvas id="@chart.ChartId" class="mt-3"></canvas>
         </div>
     }
 </div>
-
-
-
 
 @code {
     private string chartTitle;
@@ -96,96 +94,80 @@
     private bool showWarnings = true;
     private bool showErrors = true;
     private int intervalRangeValue = 5;
-    private string chartSize = "medium"; // Default til medium størrelse
+    private string chartSize = "medium";
 
     private List<ChartModelLive> charts = new List<ChartModelLive>();
 
     protected override async Task OnInitializedAsync()
     {
         await SignalRService.InitializeSignalRConnection();
+        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate; // Fjern først event-handleren for at undgå duplikater
         SignalRService.OnReceiveSystemEventUpdate += HandleSignalRUpdate;
     }
 
+
     private async Task AddChart()
     {
+        Console.WriteLine($"[DEBUG] AddChart called with Title={chartTitle}, Type={selectedChartType}, Size={chartSize}, Interval={GetSelectedIntervalMinutes()} minutes.");
+        Console.WriteLine($"[DEBUG] Show Events={showEvents}, Show Warnings={showWarnings}, Show Errors={showErrors}");
+
         var chartId = Guid.NewGuid().ToString();
         int intervalMinutes = GetSelectedIntervalMinutes();
 
+        // Hent historisk data
         DateTime endTime = DateTime.Now;
-        var historicalData = await FetchAndAggregateHistoricalData(endTime, intervalMinutes);
+        var historicalData = await FetchHistoricalData(endTime, intervalMinutes);
+
+        Console.WriteLine($"[DEBUG] Historical data fetched. Count={historicalData.Count}");
+
+        // Gruppér data pr. interval
+        var groupedData = historicalData.GroupBy(d => d.IntervalStart)
+            .Select(g => new
+            {
+                Interval = g.Key.ToString("HH:mm"),
+                Events = g.FirstOrDefault(x => x.Type == 1)?.Count ?? 0,
+                Warnings = g.FirstOrDefault(x => x.Type == 2)?.Count ?? 0,
+                Errors = g.FirstOrDefault(x => x.Type == 3)?.Count ?? 0
+            }).ToList();
+
+        Console.WriteLine($"[DEBUG] Grouped data prepared for chart. Intervals={groupedData.Count}");
 
         var newChart = new ChartModelLive
             {
                 ChartId = chartId,
                 ChartTitle = chartTitle,
                 ChartType = selectedChartType,
-                ChartSize = chartSize, // Gem den valgte størrelse
+                ChartSize = chartSize,
                 UpdateIntervalMinutes = intervalMinutes,
                 ShowEvents = showEvents,
                 ShowWarnings = showWarnings,
                 ShowErrors = showErrors
             };
-        Console.WriteLine($"Adding chart with size: {chartSize}"); // Debug-linje
 
         charts.Add(newChart);
         await InvokeAsync(StateHasChanged);
         await Task.Delay(100);
 
+        // Initialiser grafen
         await JS.InvokeVoidAsync("createChart", selectedChartType, chartId,
-            historicalData.Select(d => d.Key).ToList(),
-            historicalData.Select(d => d.EventCount).ToList(),
-            historicalData.Select(d => d.WarningCount).ToList(),
-            historicalData.Select(d => d.ErrorCount).ToList(),
+            groupedData.Select(d => d.Interval).ToList(),
+            groupedData.Select(d => d.Events).ToList(),
+            groupedData.Select(d => d.Warnings).ToList(),
+            groupedData.Select(d => d.Errors).ToList(),
             showEvents, showWarnings, showErrors, intervalMinutes);
 
-        await JS.InvokeVoidAsync("initializeChartWithHistoricalData", chartId,
-            historicalData.Select(d => d.Key).ToList(),
-            historicalData.Select(d => d.EventCount).ToList(),
-            historicalData.Select(d => d.WarningCount).ToList(),
-            historicalData.Select(d => d.ErrorCount).ToList());
+        Console.WriteLine($"[DEBUG] Chart {chartId} initialized with historical data.");
 
+        // Start live opdateringer
+        await SignalRService.StartLiveUpdatesAsync(intervalMinutes);
     }
 
 
-    private async Task<List<TimeGroup>> FetchAndAggregateHistoricalData(DateTime endTime, int intervalMinutes)
+
+    private async Task<List<SystemSignalRDTOUI>> FetchHistoricalData(DateTime endTime, int intervalMinutes)
     {
         endTime = new DateTime(endTime.Year, endTime.Month, endTime.Day, endTime.Hour, (endTime.Minute / intervalMinutes) * intervalMinutes, 0);
-        DateTime startTime = endTime.AddMinutes(-GetLookBackMinutes(intervalMinutes));
-
-        var historicalData = await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes);
-
-        var intervalData = new Dictionary<string, TimeGroup>();
-        for (DateTime dt = startTime; dt <= endTime; dt = dt.AddMinutes(intervalMinutes))
-        {
-            string intervalKey = dt.ToString("HH:mm");
-            intervalData[intervalKey] = new TimeGroup
-                {
-                    Key = intervalKey,
-                    EventCount = 0,
-                    WarningCount = 0,
-                    ErrorCount = 0
-                };
-        }
-
-        var groupedData = historicalData
-            .GroupBy(e => new DateTime(e.CreatedDateLocal.Year, e.CreatedDateLocal.Month, e.CreatedDateLocal.Day, e.CreatedDateLocal.Hour, (e.CreatedDateLocal.Minute / intervalMinutes) * intervalMinutes, 0))
-            .Select(g => new TimeGroup
-                {
-                    Key = g.Key.ToString("HH:mm"),
-                    EventCount = g.Count(e => e.Type == 1),
-                    WarningCount = g.Count(e => e.Type == 2),
-                    ErrorCount = g.Count(e => e.Type == 3)
-                }).ToList();
-
-        foreach (var dataPoint in groupedData)
-        {
-            if (intervalData.ContainsKey(dataPoint.Key))
-            {
-                intervalData[dataPoint.Key] = dataPoint;
-            }
-        }
-
-        return intervalData.Values.OrderBy(g => g.Key).ToList();
+        return await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes);
     }
 
     private int GetSelectedIntervalMinutes()
@@ -201,47 +183,44 @@
         };
     }
 
-    private int GetLookBackMinutes(int intervalMinutes)
-    {
-        return intervalMinutes switch
-        {
-            1 => 10,
-            5 => 30,
-            10 => 60,
-            15 => 180,
-            30 => 360,
-            60 => 1440,
-            _ => 10
-        };
-    }
     private async Task DeleteChart(string chartId)
     {
         var chartToRemove = charts.FirstOrDefault(chart => chart.ChartId == chartId);
         if (chartToRemove != null)
         {
             charts.Remove(chartToRemove);
-            await JS.InvokeVoidAsync("deleteChart", chartId); // Kald JavaScript-funktionen
+            await JS.InvokeVoidAsync("deleteChart", chartId);
             StateHasChanged();
         }
     }
 
     private string GetIntervalLabel()
     {
-        return GetSelectedIntervalMinutes() + " Minutes";
+        int selectedInterval = GetSelectedIntervalMinutes();
+        string intervalLabel = selectedInterval + " Minutes";
+        Console.WriteLine($"[DEBUG] GetIntervalLabel called. SelectedInterval={selectedInterval}, IntervalLabel={intervalLabel}");
+        return intervalLabel;
     }
+
 
     private async Task HandleSignalRUpdate(SystemSignalRDTOUI update)
     {
-        // No changes to SignalR logic for real-time updates
+        Console.WriteLine($"[DEBUG] Handling update: IntervalStart={update.IntervalStart}, Type={update.Type}, Count={update.Count}");
+
         foreach (var chart in charts)
         {
             int intervalMinutes = chart.UpdateIntervalMinutes;
+            Console.WriteLine($"[DEBUG] Updating chart={chart.ChartId} for interval={intervalMinutes} minutes with update={update}.");
+
             await JS.InvokeVoidAsync("updateChartData", chart.ChartId, update, intervalMinutes, chart.ShowEvents, chart.ShowWarnings, chart.ShowErrors);
         }
     }
 
+
+
     public async ValueTask DisposeAsync()
     {
+        // Fjern event-tilmelding
         SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
         await SignalRService.StopSignalRConnection();
     }

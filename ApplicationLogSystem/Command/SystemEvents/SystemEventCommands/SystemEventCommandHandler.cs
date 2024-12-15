@@ -4,6 +4,7 @@ using ApplicationLogSystem.Command.SystemEvents.SystemEventCommands;
 using ApplicationLogSystem.IRepository;
 using ApplicationLogSystem.Services.ServiceModel;
 using DomainLogSystem.Models;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Threading.Tasks;
 
@@ -13,49 +14,48 @@ namespace ApplicationLogSystem.Command.SystemEvents
 {
     private readonly ISystemEventRepository _repository;
     private readonly INotificationService _notificationService;
+    private readonly ILogger<SystemEventCommandHandler> _logger;
 
-        public SystemEventCommandHandler(ISystemEventRepository repository, INotificationService notificationService)
+
+        public SystemEventCommandHandler(ISystemEventRepository repository, INotificationService notificationService, ILogger<SystemEventCommandHandler> logger)
     {
         _repository = repository;
         _notificationService = notificationService;
+            _logger = logger;
 
     }
 
-        public async Task<int> CreateAsync(SystemEventCommand command)
+        public async Task CreateEvent(SystemEventCommand command)
         {
-            var systemEvent = new SystemEvent
+            try
             {
-                Id = command.Id,
-                Title = command.Title,
-                CreatedDate = command.CreatedDate,
-                CreatedDateLocal = command.CreatedDateLocal != DateTime.MinValue ? command.CreatedDateLocal : command.CreatedDate.ToLocalTime(),
-                Description = command.Description,
-                Source = command.Source,
-                ReferenceId = command.ReferenceId,
-                ApiEndpointId = command.ApiEndpointId,
-                Type = command.Type,
-                SystemConnectorName = command.SystemConnectorName
-            };
+                var systemEvent = new SystemEvent
+                {
+                    Id = command.Id,
+                    Title = command.Title,
+                    CreatedDate = command.CreatedDate,
+                    CreatedDateLocal = command.CreatedDateLocal != DateTime.MinValue
+                        ? command.CreatedDateLocal
+                        : command.CreatedDate.ToLocalTime(),
+                    Description = command.Description,
+                    Source = command.Source,
+                    ReferenceId = command.ReferenceId,
+                    ApiEndpointId = command.ApiEndpointId,
+                    Type = command.Type,
+                    SystemConnectorName = command.SystemConnectorName
+                };
 
-            await _repository.AddAsync(systemEvent);
-
-            Console.WriteLine($"SystemEvent created with ID: {systemEvent.SystemEventId}");
-
-            // Trigger SignalR notification
-            var systemEventDto = new SystemSignalRDTO
+                await _repository.AddAsync(systemEvent);
+                _logger.LogInformation("SystemEvent created and saved to database. ID: {Id}", systemEvent.Id);
+            }
+            catch (Exception ex)
             {
-                SystemEventId = systemEvent.SystemEventId,
-                Type = (int)systemEvent.Type,
-                ApiEndpointId = systemEvent.ApiEndpointId,
-                CreatedDateLocal = systemEvent.CreatedDateLocal,
-                SystemConnectorName = systemEvent.SystemConnectorName // Set SystemConnectorName from the related SystemConnector
-
-            };
-
-            await _notificationService.NotifySystemEventCreatedAsync(systemEventDto);
-
-            return systemEvent.SystemEventId;
+                _logger.LogError(ex, "Error while creating SystemEvent.");
+                throw;
+            }
         }
+
+
 
 
 

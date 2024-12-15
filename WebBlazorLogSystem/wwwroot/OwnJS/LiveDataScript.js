@@ -1,14 +1,36 @@
 ﻿var charts = {};
-var lastUpdateMinute = {};
-var eventCounts = {}; // Track counts per minute for events, warnings, errors
+const maxDataPoints = 12; // Maks antal datapunkter på grafen
 
-// Debug function to log update information
 function logUpdateInfo(message) {
     const timestamp = new Date().toLocaleTimeString();
     console.log(`[${timestamp}] ${message}`);
 }
 
-// Function to create a new chart and initialize it with historical data
+function logChartState(canvasId) {
+    const chart = charts[canvasId];
+    if (!chart) {
+        console.error(`[ERROR] Chart with ID ${canvasId} not found.`);
+        return;
+    }
+
+    console.log(`[DEBUG] Current chart state for canvasId=${canvasId}:`);
+    console.log(`- Total Labels: ${chart.data.labels.length}`);
+    console.log(`- Labels: ${chart.data.labels}`);
+    console.log(`- Events Data: ${chart.data.datasets[0].data}`);
+    console.log(`- Warnings Data: ${chart.data.datasets[1].data}`);
+    console.log(`- Errors Data: ${chart.data.datasets[2].data}`);
+}
+
+/**
+ * Opretter en ny Chart.js graf baseret på historiske data.
+ * Parametre:
+ *  - type: f.eks. 'line'
+ *  - canvasId: ID på canvas elementet
+ *  - labels: Liste af tidslabels (f.eks. ["01:30","01:31",...])
+ *  - eventData, warningData, errorData: Arrays med historiske datapunkter
+ *  - showEvents, showWarnings, showErrors: boolean for om de enkelte typer skal vises
+ *  - intervalMinutes: Hvilket interval data repræsenterer (til debugging/logging)
+ */
 function createChart(type, canvasId, labels, eventData, warningData, errorData, showEvents, showWarnings, showErrors, intervalMinutes) {
     var ctx = document.getElementById(canvasId);
     if (!ctx) {
@@ -16,12 +38,11 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         return;
     }
 
-    // Destroy the existing chart instance if it exists
+    // Hvis der allerede findes et chart med dette ID, ødelæg det
     if (charts[canvasId]) {
         charts[canvasId].destroy();
     }
 
-    // Define datasets based on selected visibility
     var datasets = [
         {
             label: 'Events',
@@ -30,7 +51,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
             borderColor: '#28a745',
             borderWidth: 1,
             fill: false,
-            hidden: !showEvents
+            hidden: !showEvents // Styr synligheden baseret på showEvents
         },
         {
             label: 'Warnings',
@@ -39,7 +60,7 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
             borderColor: '#ffc107',
             borderWidth: 1,
             fill: false,
-            hidden: !showWarnings
+            hidden: !showWarnings // Styr synligheden baseret på showWarnings
         },
         {
             label: 'Errors',
@@ -48,11 +69,10 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
             borderColor: '#dc3545',
             borderWidth: 1,
             fill: false,
-            hidden: !showErrors
+            hidden: !showErrors // Styr synligheden baseret på showErrors
         }
     ];
 
-    // Create chart instance and store it in charts object
     charts[canvasId] = new Chart(ctx.getContext('2d'), {
         type: type,
         data: {
@@ -61,140 +81,107 @@ function createChart(type, canvasId, labels, eventData, warningData, errorData, 
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false, // Fylder hele containerens højde og bredde
+            maintainAspectRatio: false,
             scales: {
-                x: { title: { text: 'Time', display: true } },
-                y: { title: { text: 'Event Count', display: true }, beginAtZero: true, ticks: { stepSize: 1 } }
+                x: {
+                    title: { text: 'Time', display: true }
+                },
+                y: {
+                    title: { text: 'Event Count', display: true },
+                    beginAtZero: true,
+                    min: 0
+                }
             }
         }
     });
 
-    lastUpdateMinute[canvasId] = getCurrentMinute();
-    eventCounts[canvasId] = { events: 0, warnings: 0, errors: 0, showEvents, showWarnings, showErrors, intervalMinutes };
     logUpdateInfo(`Chart initialized for canvas ID: ${canvasId} with type ${type} and interval ${intervalMinutes} minutes`);
-
-    // Start the timer for updating the chart at the specified interval
-    setInitialInterval(canvasId, intervalMinutes);
+    logChartState(canvasId);
 }
-
 
 function deleteChart(chartId) {
     if (charts[chartId]) {
-        charts[chartId].destroy(); // Ødelæg Chart.js instansen
-        delete charts[chartId]; // Fjern grafen fra charts-objektet
+        charts[chartId].destroy();
+        delete charts[chartId];
     }
 }
 
-// Helper function to get the current minute of the day
-function getCurrentMinute() {
-    const now = new Date();
-    return now.getHours() * 60 + now.getMinutes();
-}
+/**
+ * Opdaterer chart data med nye SignalR-opdateringer.
+ * Parametre:
+ *  - chartId: ID på canvas-elementet hvor chartet er placeret.
+ *  - update: Objekt indeholdende bl.a. intervalStart (string med ISO-dato), type (int), count (int)
+ *  - intervalMinutes: det interval der arbejdes med (bruges evt. til logging)
+ *  - showEvents, showWarnings, showErrors: boolske værdier der afgør om datasettene er synlige.
+ *
+ * Denne funktion:
+ * 1. Parser intervalStart til en dato.
+ * 2. Genererer en label (HH:mm) baseret på datoen.
+ * 3. Hvis label ikke findes, tilføjes en ny label + 0 til alle datasets.
+ * 4. Opdaterer det relevante dataset med den nye count.
+ * 5. Begrænser antallet af datapunkter til maxDataPoints.
+ * 6. Opdaterer chartet.
+ * 
+ * Bemærk: Vi ændrer ikke hidden-status her, da det styres ved oprettelse.
+ * Hvis du vil ændre visningen dynamisk undervejs, skal du kalde createChart igen 
+ * eller tilføje en separat funktion, der opdaterer hidden-egenskaben på datasets.
+ */
+function updateChartData(chartId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
+    console.log('updateChartData called with:', update); // Debug
 
-// Function to set up initial delay and ensure updates align with the start of each interval
-function setInitialInterval(chartId, intervalMinutes) {
-    const now = new Date();
-    const currentMinute = now.getMinutes();
-    const minutesToNextInterval = intervalMinutes - (currentMinute % intervalMinutes);
-    const secondsToNextInterval = (minutesToNextInterval * 60) - now.getSeconds();
-
-    logUpdateInfo(`Initial interval set for chart ${chartId} with interval ${intervalMinutes} minutes. Next update in ${secondsToNextInterval} seconds.`);
-
-    setTimeout(() => {
-        logUpdateInfo(`Initial update triggered for chart ${chartId} at the interval of ${intervalMinutes} minutes.`);
-        updateChartForNewMinute(chartId, intervalMinutes);
-        setInterval(() => updateChartForNewMinute(chartId, intervalMinutes), intervalMinutes * 60000);
-    }, secondsToNextInterval * 1000);
-}
-
-
-// Kald denne funktion, når et diagram tilføjes eller fjernes
-
-
-// Update chart for a new interval and trim older data
-function updateChartForNewMinute(chartId, intervalMinutes) {
     const chart = charts[chartId];
-    if (chart) {
-        const now = new Date();
-        const currentMinute = now.getHours() * 60 + now.getMinutes();
-
-        // Check if it's time for the next interval update
-        if ((currentMinute % intervalMinutes === 0) && (lastUpdateMinute[chartId] !== currentMinute)) {
-            const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const chartData = eventCounts[chartId];
-
-            // Log update details
-            logUpdateInfo(`Updating chart ${chartId} for new interval at ${timestamp}`);
-
-            // Add new data point
-            chart.data.labels.push(timestamp);
-            chart.data.datasets[0]?.data.push(chartData.events);
-            chart.data.datasets[1]?.data.push(chartData.warnings);
-            chart.data.datasets[2]?.data.push(chartData.errors);
-
-            // Remove old data if necessary
-            const maxDataPoints = 12;
-            if (chart.data.labels.length > maxDataPoints) {
-                chart.data.labels.shift();
-                chart.data.datasets.forEach(dataset => dataset.data.shift());
-            }
-
-            // Reset event counts
-            chartData.events = 0;
-            chartData.warnings = 0;
-            chartData.errors = 0;
-            lastUpdateMinute[chartId] = currentMinute;
-
-            // Update chart visually
-            chart.update();
-            logUpdateInfo(`Chart ${chartId} successfully updated at ${timestamp}`);
-        } else {
-            logUpdateInfo(`Skipping update for chart ${chartId} as it is not time yet.`);
-        }
-    } else {
-        console.error(`Chart with ID ${chartId} not found for interval update.`);
-    }
-}
-
-
-
-// Accumulate data and update chart for live updates from SignalR
-function updateChartData(canvasId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
-    const chartData = eventCounts[canvasId];
-
-    if (!chartData) {
-        console.error(`No event count data found for chart ${canvasId}.`);
+    if (!chart) {
+        console.warn(`[WARN] Chart with ID ${chartId} not found. Skipping update.`);
         return;
     }
 
-    const currentMinute = getCurrentMinute();
-
-    // Accumulate counts based on event type and visibility
-    if (update.type === 1 && showEvents) chartData.events++;
-    if (update.type === 2 && showWarnings) chartData.warnings++;
-    if (update.type === 3 && showErrors) chartData.errors++;
-
-    // Log each update
-    logUpdateInfo(`Accumulated data for chart ${canvasId}: Events: ${chartData.events}, Warnings: ${chartData.warnings}, Errors: ${chartData.errors}`);
-
-    // Trigger interval update if needed
-    if (currentMinute % intervalMinutes === 0 && lastUpdateMinute[canvasId] !== currentMinute) {
-        updateChartForNewMinute(canvasId, intervalMinutes);
+    if (!update || !update.intervalStart) {
+        console.error('[ERROR] Update object is missing intervalStart or is undefined:', update);
+        return;
     }
-}
 
-// Initialize chart with aggregated historical data
-function initializeChartWithHistoricalData(canvasId, labels, eventData, warningData, errorData) {
-    const chart = charts[canvasId];
-    if (chart) {
-        logUpdateInfo(`Initializing chart ${canvasId} with historical data.`);
-        chart.data.labels = labels;
-        chart.data.datasets[0].data = eventData;
-        chart.data.datasets[1].data = warningData;
-        chart.data.datasets[2].data = errorData;
-        chart.update();
-        logUpdateInfo(`Chart ${canvasId} initialized with historical data.`);
-    } else {
-        console.error(`Chart with ID ${canvasId} not found for historical data initialization.`);
+    let dt = new Date(update.intervalStart);
+    if (isNaN(dt.getTime())) {
+        // Prøv med 'Z' hvis parsing fejler
+        dt = new Date(update.intervalStart + 'Z');
     }
+
+    if (isNaN(dt.getTime())) {
+        console.error(`[ERROR] Unable to parse intervalStart='${update.intervalStart}' as a valid date.`);
+        return;
+    }
+
+    const intervalLabel = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    let labelIndex = chart.data.labels.indexOf(intervalLabel);
+    if (labelIndex === -1) {
+        // Tilføj ny label og 0 for alle datasets
+        chart.data.labels.push(intervalLabel);
+        labelIndex = chart.data.labels.length - 1;
+        chart.data.datasets[0].data.push(0); // Events
+        chart.data.datasets[1].data.push(0); // Warnings
+        chart.data.datasets[2].data.push(0); // Errors
+
+        // Fjern ældste data hvis vi har for mange datapunkter
+        if (chart.data.labels.length > maxDataPoints) {
+            console.log(`[DEBUG] Removing oldest data point for chartId=${chartId} to maintain max of ${maxDataPoints} points.`);
+            chart.data.labels.shift();
+            chart.data.datasets.forEach(dataset => dataset.data.shift());
+            // Opdater labelIndex efter shift
+            labelIndex = chart.data.labels.indexOf(intervalLabel);
+        }
+    }
+
+    // Opdater dataset baseret på typen
+    if (update.type === 1 && showEvents) {
+        chart.data.datasets[0].data[labelIndex] = update.count;
+    } else if (update.type === 2 && showWarnings) {
+        chart.data.datasets[1].data[labelIndex] = update.count;
+    } else if (update.type === 3 && showErrors) {
+        chart.data.datasets[2].data[labelIndex] = update.count;
+    }
+
+    chart.update();
+    logUpdateInfo(`Chart ${chartId} updated with new data for ${intervalLabel}.`);
+    logChartState(chartId);
 }

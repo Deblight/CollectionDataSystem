@@ -14,10 +14,22 @@ public interface ISystemEventRepository
     Task<SystemEvent> GetLatestEventByApiEndpointIdAsync(int apiEndpointId);
     Task<IEnumerable<SystemEvent>> GetEventsByTimeRangeAsync(DateTime start, DateTime end, int? apiEndpointId = null);
     Task<List<SystemSignalRDTO>> GetEventsByIntervalAsync(
-              DateTime startTime,
-               DateTime endTime,
-              int? apiEndpointId = null);
-   
+    DateTime startTime,
+    DateTime endTime,
+    int intervalMinutes, // Ingen standardværdi
+    int? apiEndpointId = null);
+    // live repoet
+    Task<List<LiveDataServiceModel>> GetLiveEventsAsync(
+        DateTime startTime,
+        DateTime endTime,
+        int intervalMinutes,
+        int? apiEndpointId = null);
+    Task<List<SystemEvent>> GetEventsAsync(
+      DateTime startTime,
+      DateTime endTime,
+      bool useCreatedDateLocal, // True = CreatedDateLocal, False = CreatedDate
+      int? apiEndpointId = null);
+    Task<List<ApiEndpoint>> GetApiEndpointsAsync();
 
 }
 

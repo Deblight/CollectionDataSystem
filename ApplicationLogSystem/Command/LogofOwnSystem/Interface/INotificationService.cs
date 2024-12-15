@@ -8,11 +8,11 @@ using System.Threading.Tasks;
 
 namespace ApplicationLogSystem.Command.LogofOwnSystem.Interface
 {
-    
-        public interface INotificationService
-        {
-            Task NotifyLogCreatedAsync(Log log);
-        Task NotifySystemEventCreatedAsync(SystemSignalRDTO systemEventUpdate);
+
+    public interface INotificationService
+    {
+        Task NotifySystemEventDTOAsync(SystemSignalRDTO systemEventUpdate);
     }
+
 
 }
