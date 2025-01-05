@@ -43,14 +43,11 @@ namespace ApplicationLogSystem.Services
 
         public void MarkUserAsAuthenticated(string token)
         {
-            // Gem token i localStorage
             _jsRuntime.InvokeVoidAsync("localStorage.setItem", "authToken", token);
 
-            // Skab ClaimsIdentity med JWT token claims
             var identity = new ClaimsIdentity(JwtParser.ParseClaimsFromJwt(token), "jwtAuthType");
             var user = new ClaimsPrincipal(identity);
 
-            // Notificer Blazor om at authentication state er ændret
             NotifyAuthenticationStateChanged(Task.FromResult(new AuthenticationState(user)));
         }
 

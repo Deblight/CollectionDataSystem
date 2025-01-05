@@ -36,18 +36,16 @@ namespace ApplicationLogSystem.Services
         }
 
 
-        // Authenticate and get a token from the external system
         public async Task<TokenResponse> AuthenticateAsync(string apiEndpoint, string authentication)
         {
             var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiEndpoint)
             {
                 Content = new StringContent(JsonSerializer.Serialize(new
                 {
-                    apiKey = authentication // Correct field name according to your API
-                }), System.Text.Encoding.UTF8, "application/json-patch+json") // Correct the content type
+                    apiKey = authentication 
+                }), System.Text.Encoding.UTF8, "application/json-patch+json") 
             };
 
-            // Send the request and get the response
             var response = await _httpClient.SendAsync(requestMessage);
 
             if (!response.IsSuccessStatusCode)
@@ -56,17 +54,14 @@ namespace ApplicationLogSystem.Services
                 throw new HttpRequestException($"Failed to authenticate with external API. Status Code: {response.StatusCode}");
             }
 
-            // Read the response data
             var responseData = await response.Content.ReadAsStringAsync();
             _logger.LogDebug($"Authentication Response Data: {responseData}");
 
-            // Deserialize the response
             var tokenWrapper = JsonSerializer.Deserialize<TokenResponseWrapper>(responseData, new JsonSerializerOptions
             {
-                PropertyNameCaseInsensitive = true // Allows for case-insensitive property matching
+                PropertyNameCaseInsensitive = true 
             });
 
-            // Validate the response
             if (tokenWrapper?.JsonWebToken == null || string.IsNullOrEmpty(tokenWrapper.JsonWebToken.AccessToken))
             {
                 _logger.LogError("Authentication response does not contain a valid access token.");
