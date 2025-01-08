@@ -1,5 +1,6 @@
 ﻿using ApplicationLogSystem.Services.ServiceModel;
 using DomainLogSystem.Models;
+using System.Threading.Tasks;
 
 public interface ISystemEventRepository
 {
@@ -30,6 +31,9 @@ public interface ISystemEventRepository
       bool useCreatedDateLocal, // True = CreatedDateLocal, False = CreatedDate
       int? apiEndpointId = null);
     Task<List<ApiEndpoint>> GetApiEndpointsAsync();
-
+    Task<List<SystemEvent>> GetEventsByCreatedDateAsync(
+    DateTime start,
+    DateTime end,
+    int? apiEndpointId = null);
 }
 

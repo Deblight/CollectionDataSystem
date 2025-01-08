@@ -32,10 +32,15 @@ namespace ApplicationLogSystem.Command.ChartConfigurations.CreateChartConfigurat
             {
                 var chartConfig = new ChartConfiguration  // Fully qualify the class
                 {
+                    ChartConfigurationId = command.ChartConfigurationId,
                     ChartType = command.ChartType,
                     Title = command.Title,
-                    Mode = command.Mode,
-                    UserId = command.UserId
+                    Interval = command.Interval,
+                    Size = command.Size,
+                    UserId = command.UserId,
+                    Api = command.Api,
+                    Type = command.Type,
+
                 };
 
                 await _repository.AddAsync(chartConfig);

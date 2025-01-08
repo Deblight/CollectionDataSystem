@@ -1,11 +1,12 @@
 ﻿using ApplicationLogSystem.IRepository;
+using ApplicationLogSystem.Command.ChartConfigurations.Interface;
+using ApplicationLogSystem.Services.Interface;
+using DomainLogSystem.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
-using DomainLogSystem.Models;
 using ApplicationLogSystem.Queries.ChartConfigurations.Interface;
-using ApplicationLogSystem.Services.Interface; // Add this for logging services
 
 namespace ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfiguration
 {
@@ -15,7 +16,6 @@ namespace ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfigurat
         private readonly IErrorandWarningLoggingService _errorLoggingService;
         private readonly IEventLoggingService _eventLoggingService;
 
-        // Constructor to inject the necessary services
         public GetAllChartConfigurationsCommandHandler(
             IChartConfigurationRepository repository,
             IErrorandWarningLoggingService errorLoggingService,
@@ -28,25 +28,21 @@ namespace ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfigurat
 
         public async Task<List<ChartConfiguration>> Handle(GetAllChartConfigurationsCommand command)
         {
-            // Start stopwatch to measure the response time
             var stopwatch = Stopwatch.StartNew();
-
             try
             {
                 // Fetch all chart configurations for the user
                 var chartConfigurations = await _repository.GetByUserIdAsync(command.UserId);
 
-                // Stop the stopwatch and calculate the response time
                 stopwatch.Stop();
                 double responseTime = stopwatch.Elapsed.TotalMilliseconds;
 
-                // Log successful retrieval of chart configurations
                 await _eventLoggingService.LogEventAsync(
                     title: "Retrieved All Chart Configurations",
                     description: $"Successfully retrieved chart configurations for user with ID {command.UserId}.",
                     eventSource: "GetAllChartConfigurationsCommandHandler",
                     successStatusKey: "OK",
-                    category: Log.LogCategory.Event, // Event category
+                    category: Log.LogCategory.Event,
                     responseTime: responseTime
                 );
 
@@ -54,10 +50,12 @@ namespace ApplicationLogSystem.Queries.ChartConfigurations.GetAllChartConfigurat
             }
             catch (Exception ex)
             {
-                stopwatch.Stop(); // Stop the stopwatch in case of error
-
-                // Log the error with the response time
-                await _errorLoggingService.LogErrorAsync(ex, "GetAllChartConfigurationsCommandHandler", stopwatch.Elapsed.TotalMilliseconds);
+                stopwatch.Stop();
+                await _errorLoggingService.LogErrorAsync(
+                    ex,
+                    "GetAllChartConfigurationsCommandHandler",
+                    stopwatch.Elapsed.TotalMilliseconds
+                );
                 throw;
             }
         }

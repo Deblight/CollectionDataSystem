@@ -1,208 +1,240 @@
-﻿@* @page "/logdataview"
+﻿@page "/datagridview"
 @attribute [Authorize]
-@inject ILogService LogService
-@inject ISignalRService SignalRService
-@inject NavigationManager Navigation
 
-<h3>LogDataView</h3>
-<link href="/css/DataView/ViewThread.css" rel="stylesheet" />
+@inject ISystemEventService SystemEventService
 
-<!-- SignalR Toggle -->
-<div class="form-check form-switch">
-    <input class="form-check-input" type="checkbox" id="signalrToggle" @bind="isSignalREnabled" />
-    <label class="form-check-label" for="signalrToggle">SignalR Enabled</label>
-</div>
+<h3>Log Data View</h3>
+
+<link href="css/DataView/LogDiagramStyling.css" rel="stylesheet" />
 
 <!-- Filtering Section -->
-<div class="row">
+<div class="row mb-3">
     <div class="col-auto">
-        <label>Start Date:</label>
-        <input type="date" @bind="filter.StartDate" class="form-control" style="width: 150px;" />
+        <label>Start Date/Time:</label>
+        <input type="datetime-local"
+               class="form-control datetime-local"
+               value="@startDateLocal"
+               @onchange="OnStartDateChange" />
     </div>
+
     <div class="col-auto">
-        <label>End Date:</label>
-        <input type="date" @bind="filter.EndDate" class="form-control" style="width: 150px;" />
+        <label>End Date/Time:</label>
+        <input type="datetime-local"
+               class="form-control datetime-local"
+               value="@endDateLocal"
+               @onchange="OnEndDateChange" />
     </div>
+
+    <!-- API Endpoint dropdown -->
+    <div class="col-auto">
+        <label>API Endpoint:</label>
+        <select class="form-control select-wide" @onchange="OnApiEndpointChange">
+            <option value="">All</option>
+            @foreach (var ep in apiEndpoints)
+            {
+                <option value="@ep.ApiEndpointId">@ep.SystemConnectorName</option>
+            }
+        </select>
+    </div>
+
+    <!-- Category dropdown -->
     <div class="col-auto">
         <label>Category:</label>
-        <select @bind="filter.Category" class="form-control" style="width: 180px;">
+        <select class="form-control select-wide" @onchange="OnCategoryChange">
             <option value="">All</option>
-            <option value="1">Category 1 (Event)</option>
-            <option value="2">Category 2 (Warning)</option>
-            <option value="3">Category 3 (Error)</option>
+            <option value="1">Event</option>
+            <option value="2">Warning</option>
+            <option value="3">Error</option>
         </select>
     </div>
 </div>
 
-<button class="btn btn-primary mt-2" @onclick="UpdateFilteredLogs">Filter Logs</button>
+<button class="btn btn-primary mb-3" @onclick="UpdateLogs">
+    Update Logs
+</button>
 
-<!-- Data Table Section -->
 @if (pagedLogs == null || pagedLogs.Count == 0)
 {
     <p>No logs available.</p>
 }
 else
 {
-    <table class="table table-bordered table-striped table-hover">
+    <table class="table table-bordered table-striped table-hover custom-table">
         <thead>
             <tr>
-                <th>Log ID</th>
+                <th>SystemEventId</th>
+                <th>Id</th>
                 <th>Title</th>
                 <th>Description</th>
-                <th>Created Date</th>
-                <th>Event Source</th>
-                <th>Error Code</th>
-                <th>Category</th>
-                <th>Response Time</th>
-                <th>Stack Trace</th>
+
+                <th class="date-col">Created Date (UTC)</th>
+                <th class="date-col">Created Date Local</th>
+
+                <th>Type (Category)</th>
+                <th>Source</th>
+                <th>ReferenceId</th>
+                <th>ApiEndpointId</th>
+                <th>SystemConnectorName</th>
             </tr>
         </thead>
         <tbody>
-            @foreach (var log in pagedLogs)
+            @foreach (var item in pagedLogs)
             {
                 <tr>
-                    <td>@log.LogId</td>
-                    <td>@log.Title</td>
-                    <td>@log.Description</td>
-                    <td>@log.CreatedDate.ToString("g")</td>
-                    <td>@log.EventSource</td>
-                    <td>@log.ErrorCode</td>
-                    <td>@log.Category</td>
-                    <td>@log.ResponseTime</td>
-                    <td>
-                        <details>
-                            <summary>View Stack Trace</summary>
-                            <p>@log.StackTrace</p>
-                        </details>
-                    </td>
+                    <td>@item.SystemEventId</td>
+                    <td>@item.Id</td>
+                    <td>@item.Title</td>
+                    <td>@item.Description</td>
+
+                    <td class="date-col">@item.CreatedDate.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td class="date-col">@item.CreatedDateLocal.ToString("yyyy-MM-dd HH:mm:ss")</td>
+
+                    <td>@item.Type</td>
+                    <td>@item.Source</td>
+                    <td>@item.ReferenceId</td>
+                    <td>@item.ApiEndpointId</td>
+                    <td>@item.SystemConnectorName</td>
                 </tr>
             }
         </tbody>
     </table>
+
 }
 
 @if (canLoadMore)
 {
-    <button class="btn btn-primary" @onclick="LoadMoreLogs">Load More Logs</button>
+    <button class="btn btn-secondary" @onclick="LoadMoreLogs">
+        Load More Logs
+    </button>
 }
 
 @code {
-    private List<LogModel> logs = new List<LogModel>(); // Full list of logs
-    private List<LogModel> pagedLogs = new List<LogModel>(); // Filtered and paged logs
-    private int logsToShow = 10; // Number of logs to show at a time
-    private bool canLoadMore = true; // Track if more logs can be loaded
-    private bool _isSignalREnabled = true; // Track SignalR connection state
+    // Her gemmer vi strengene fra <input type="datetime-local">
+    private string startDateLocal;
+    private string endDateLocal;
 
-    // Filtering criteria
-    private LogFilterDataGridView filter = new LogFilterDataGridView
-        {
-            StartDate = DateTime.Now.AddDays(-7), // Default to last 7 days
-            EndDate = DateTime.Now,               // Default to current date
-            Category = ""                         // Default to all categories
-        };
+    // Valgt endpoint (int?) + category
+    private int? selectedApiEndpointId = null;
+    private string selectedCategory = "";
+
+    // Rå data + pagineret data
+    private List<SystemEventWeb> logs = new();
+    private List<SystemEventWeb> pagedLogs = new();
+
+    private int logsToShow = 10;
+    private bool canLoadMore = false;
+
+    // Liste over endpoints
+    private List<ApiEndpointWeb> apiEndpoints = new();
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadLogs();
-        await InitializeSignalR();
+        // Ingen data ved load, sæt default + hent endpoints.
+        var now = DateTime.Now;
+        var start = now.AddDays(-7);
+
+        startDateLocal = start.ToString("yyyy-MM-ddTHH:mm");
+        endDateLocal = now.ToString("yyyy-MM-ddTHH:mm");
+
+        apiEndpoints = await SystemEventService.GetApiEndpointsAsync();
     }
 
-    private async Task LoadLogs(bool fullRefresh = false)
+    // Ændringer i StartDateTime
+    private void OnStartDateChange(ChangeEventArgs e)
+    {
+        startDateLocal = e.Value?.ToString() ?? "";
+    }
+
+    // Ændringer i EndDateTime
+    private void OnEndDateChange(ChangeEventArgs e)
+    {
+        endDateLocal = e.Value?.ToString() ?? "";
+    }
+
+    // Ændringer i Endpoint
+    private void OnApiEndpointChange(ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString() ?? "";
+        if (string.IsNullOrEmpty(val))
+        {
+            selectedApiEndpointId = null;
+        }
+        else if (int.TryParse(val, out int epId))
+        {
+            selectedApiEndpointId = epId;
+        }
+    }
+
+    // Category
+    private void OnCategoryChange(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value?.ToString() ?? "";
+    }
+
+    // Opdatering af data
+    private async Task UpdateLogs()
     {
         try
         {
-            logs = await LogService.GetLogStatistics(filter.StartDate, filter.EndDate);
-            logs = logs.OrderByDescending(log => log.CreatedDate).ToList();
-            if (fullRefresh)
+            if (!DateTime.TryParse(startDateLocal, out var startDate))
             {
-                pagedLogs.Clear(); // Reset paged logs on full refresh
+                Console.WriteLine("Invalid start date/time format");
+                return;
             }
-            LoadMoreLogs();
+            if (!DateTime.TryParse(endDateLocal, out var endDate))
+            {
+                Console.WriteLine("Invalid end date/time format");
+                return;
+            }
+
+            // Henter fra server, fx:
+            logs = await SystemEventService.GetDataGridViewAsync(
+                startDate,
+                endDate,
+                selectedApiEndpointId
+            );
+
+            // Sorter seneste først
+            logs = logs.OrderByDescending(e => e.CreatedDate).ToList();
+
+            // Filtrer category
+            IEnumerable<SystemEventWeb> filtered = logs;
+            if (!string.IsNullOrEmpty(selectedCategory)
+                && int.TryParse(selectedCategory, out int cat))
+            {
+                filtered = filtered.Where(e => (int)e.Type == cat);
+            }
+
+            pagedLogs.Clear();
+            pagedLogs.AddRange(filtered.Take(logsToShow));
+            canLoadMore = (filtered.Count() > pagedLogs.Count);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading logs: {ex.Message}");
+            Console.WriteLine($"Error in UpdateLogs: {ex.Message}");
         }
     }
 
     private void LoadMoreLogs()
     {
-        var newLogs = logs.Skip(pagedLogs.Count).Take(logsToShow).ToList();
-        if (newLogs.Any())
+        IEnumerable<SystemEventWeb> filtered = logs;
+        if (!string.IsNullOrEmpty(selectedCategory)
+            && int.TryParse(selectedCategory, out int cat))
         {
-            pagedLogs.AddRange(newLogs);
+            filtered = logs.Where(e => (int)e.Type == cat);
         }
 
-        canLoadMore = pagedLogs.Count < logs.Count;
-        InvokeAsync(StateHasChanged);
-    }
-
-    // New method to update logs based on filters
-    private void UpdateFilteredLogs()
-    {
-        var endDateAdjusted = filter.EndDate.Date.AddDays(1).AddTicks(-1);
-
-        pagedLogs = logs
-            .Where(log =>
-                log.CreatedDate >= filter.StartDate &&
-                log.CreatedDate <= endDateAdjusted &&
-                (string.IsNullOrEmpty(filter.Category) || log.Category == int.Parse(filter.Category)))
-            .OrderByDescending(log => log.CreatedDate)
+        var currentCount = pagedLogs.Count;
+        var nextBatch = filtered
+            .OrderByDescending(e => e.CreatedDate)
+            .Skip(currentCount)
             .Take(logsToShow)
             .ToList();
 
-        canLoadMore = pagedLogs.Count < logs.Count;
-        InvokeAsync(StateHasChanged);
-    }
-
-    private async Task InitializeSignalR()
-    {
-        await SignalRService.InitializeSignalRConnection();
-        SignalRService.OnReceiveLogUpdate(log =>
+        if (nextBatch.Any())
         {
-            if (_isSignalREnabled)
-            {
-                logs.Insert(0, log);
-                pagedLogs.Insert(0, log);
-                InvokeAsync(StateHasChanged);
-            }
-        });
-    }
-
-    private async Task ToggleSignalR()
-    {
-        if (_isSignalREnabled)
-        {
-            await SignalRService.InitializeSignalRConnection();
-            await LoadLogs(true); // Full refresh when toggling back on
+            pagedLogs.AddRange(nextBatch);
         }
-        else
-        {
-            await SignalRService.StopSignalRConnection();
-        }
-    }
-
-    private async Task OnSignalRToggleChanged()
-    {
-        await ToggleSignalR();
-    }
-
-    public bool isSignalREnabled
-    {
-        get => _isSignalREnabled;
-        set
-        {
-            if (_isSignalREnabled != value)
-            {
-                _isSignalREnabled = value;
-                OnSignalRToggleChanged();
-            }
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await SignalRService.StopSignalRConnection();
+        canLoadMore = (filtered.Count() > pagedLogs.Count);
     }
 }
- *@

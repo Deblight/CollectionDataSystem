@@ -1,17 +1,31 @@
-﻿.mud-table td,
-.mud-table th {
-    border: 1px solid #ccc; /* Både vandrette og lodrette linjer */
+﻿.datetime-local {
+    width: 240px ;
+    min-width: 240px;
 }
 
-.mud-table {
-    border-collapse: collapse; /* Sørg for, at linjerne ikke overlapper */
+.select-wide {
+    width: 180px ;
+    min-width: 180px;
 }
 
-.row .col-md-4 {
-    padding-left: 5px;
-    padding-right: 5px;
+ NYT: Gør kolonner bredere i tabellen for CreatedDate 
+.date-col {
+    width: 200px;
+    min-width: 200px;
 }
 
-.form-control {
-    width: 25% !important; /* Tvinger bredden til 25% */
+ Tabel-styling 
+.custom-table th,
+.custom-table td {
+    border: 1px solid #ccc;
+    padding: 8px;
 }
+
+.custom-table {
+    border-collapse: collapse;
+    width: 100% !important;
+}
+
+    .custom-table thead th {
+        background-color: #f8f9fa;
+    }

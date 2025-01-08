@@ -42,7 +42,7 @@ namespace APILogSystem.Controllers
         public async Task<IActionResult> Create([FromBody] CreateChartConfigurationCommand command)
         {
             // Ensure valid chart type, mode, and title
-            if (string.IsNullOrEmpty(command.ChartType) || string.IsNullOrEmpty(command.Title) || string.IsNullOrEmpty(command.Mode))
+            if (string.IsNullOrEmpty(command.ChartType) || string.IsNullOrEmpty(command.Title) || string.IsNullOrEmpty(command.Interval))
             {
                 return BadRequest("Invalid chart configuration data.");
             }

@@ -85,6 +85,30 @@ namespace ApplicationLogSystem.Queries.SystemEvents.SystemEventQueries
         }
 
 
+        public async Task<List<SystemEventQuery>> GetByCreatedDateRangeAsync(
+    DateTime start,
+    DateTime end,
+    int? apiEndpointId = null)
+        {
+            // Kald den nye repo-metode med apiEndpointId
+            var systemEvents = await _repository.GetEventsByCreatedDateAsync(start, end, apiEndpointId);
+
+            // Map entiteterne til "SystemEventQuery"
+            return systemEvents.Select(e => new SystemEventQuery
+            {
+                SystemEventId = e.SystemEventId,
+                Id = e.Id,
+                Type = e.Type,
+                CreatedDate = e.CreatedDate,
+                CreatedDateLocal = e.CreatedDateLocal,
+                Title = e.Title,
+                Description = e.Description,
+                Source = e.Source,
+                ReferenceId = e.ReferenceId,
+                ApiEndpointId = e.ApiEndpointId,
+                SystemConnectorName = e.ApiEndpoint?.Name ?? "Unknown"
+            }).ToList();
+        }
 
 
     }

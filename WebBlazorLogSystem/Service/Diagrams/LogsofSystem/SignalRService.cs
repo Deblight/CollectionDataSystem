@@ -13,7 +13,6 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
     {
         private HubConnection _hubConnection;
         private readonly NavigationManager _navigationManager;
-        // Gør denne nullable da vi ikke nødvendigvis initialiserer den i konstruktoren
         private CancellationTokenSource? _cancellationTokenSource;
 
         public SignalRService(NavigationManager navigationManager)
@@ -23,7 +22,7 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
 
         public bool IsConnected => _hubConnection?.State == HubConnectionState.Connected;
 
-        // Event med SystemSignalRDTOUI, som UI bruger
+        // Event, der bruges af UI
         public event Func<SystemSignalRDTOUI, Task> OnReceiveSystemEventUpdate;
 
         public async Task<bool> InitializeSignalRConnection()
@@ -36,26 +35,21 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                 {
                     Console.WriteLine("[DEBUG] HubConnection is null. Creating a new connection instance...");
 
-                    // Opret forbindelse til SignalR-hub
                     _hubConnection = new HubConnectionBuilder()
                         .WithUrl(_navigationManager.ToAbsoluteUri("https://localhost:7173/loghub"))
                         .Build();
 
                     Console.WriteLine("[DEBUG] SignalR HubConnection object created.");
 
-                    // Registrér handler for beskeder fra serveren
+                    // Lyt efter beskeder fra serveren
                     _hubConnection.On<SystemSignalRDTO>("ReceiveSystemEventDTOUpdate", async (update) =>
                     {
-                        // Serialize the update object to JSON
                         var rawJson = System.Text.Json.JsonSerializer.Serialize(update, new System.Text.Json.JsonSerializerOptions
                         {
-                            WriteIndented = true // For better readability in logs
+                            WriteIndented = true
                         });
-
-                        // Log the raw JSON payload
                         Console.WriteLine($"[RAW JSON] Received SignalR update:\n{rawJson}");
 
-                        // Proceed with the existing logic
                         if (OnReceiveSystemEventUpdate != null)
                         {
                             var uiUpdate = new SystemSignalRDTOUI
@@ -72,8 +66,7 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                         }
                     });
 
-
-                    // Håndter lukning af forbindelsen
+                    // Håndter nedlukning af forbindelsen
                     _hubConnection.Closed += async (error) =>
                     {
                         Console.WriteLine($"[DEBUG] SignalR connection closed. Error: {error?.Message}");
@@ -82,7 +75,6 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                     };
                 }
 
-                // Start forbindelsen, hvis den ikke allerede er aktiv
                 if (_hubConnection.State == HubConnectionState.Disconnected)
                 {
                     Console.WriteLine("[DEBUG] HubConnection is disconnected. Attempting to start connection...");
@@ -95,7 +87,7 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                 }
 
                 bool isConnected = _hubConnection.State == HubConnectionState.Connected;
-                Console.WriteLine($"[DEBUG] Connection state is: {(_hubConnection.State.ToString())}. Connected: {isConnected}");
+                Console.WriteLine($"[DEBUG] Connection state is: {(_hubConnection.State)}. Connected: {isConnected}");
 
                 return isConnected;
             }
@@ -105,8 +97,6 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                 return false;
             }
         }
-
-
 
         private async Task TryReconnectAsync()
         {
@@ -144,6 +134,7 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             }
         }
 
+        // Eksisterende metode (int intervalMinutes)
         public async Task StartLiveUpdatesAsync(int intervalMinutes)
         {
             Console.WriteLine($"[DEBUG] StartLiveUpdatesAsync called with IntervalMinutes={intervalMinutes}");
@@ -172,6 +163,33 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
             }
         }
 
+        // Ny overload, der også tager et apiEndpointId
+        public async Task StartLiveUpdatesAsync(int intervalMinutes, int? apiEndpointId)
+        {
+            Console.WriteLine($"[DEBUG] StartLiveUpdatesAsync (overload) called with IntervalMinutes={intervalMinutes}, ApiEndpointId={apiEndpointId}");
 
+            if (!IsConnected)
+            {
+                Console.WriteLine("[DEBUG] SignalR is not connected. Attempting to reconnect...");
+                bool connected = await InitializeSignalRConnection();
+                if (!connected)
+                {
+                    Console.WriteLine("[ERROR] Failed to establish SignalR connection. Live updates cannot start.");
+                    return;
+                }
+                Console.WriteLine("[DEBUG] SignalR connection re-established successfully.");
+            }
+
+            try
+            {
+                Console.WriteLine($"[DEBUG] Sending RequestLiveUpdates with payload: IntervalMinutes={intervalMinutes}, ApiEndpointId={apiEndpointId}");
+                await _hubConnection.SendAsync("RequestLiveUpdates", intervalMinutes, apiEndpointId);
+                Console.WriteLine("[DEBUG] Live updates request sent successfully.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ERROR] An error occurred while requesting live updates (API-specific): {ex.Message}");
+            }
+        }
     }
 }

@@ -16,5 +16,10 @@ namespace WebBlazorLogSystem.Service.ServiceInterface
    int? apiEndpointId = null);
 
         Task<List<ApiEndpointWeb>> GetApiEndpointsAsync();
+
+        Task<List<SystemEventWeb>> GetDataGridViewAsync(
+    DateTime startDate,
+    DateTime endDate,
+    int? apiEndpointId = null);
     }
 }

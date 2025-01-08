@@ -2,15 +2,22 @@
 {
     public class LogModel
     {
-        public int LogId { get; set; }
+        public int SystemEventId { get; set; }
+        public int Id { get; set; }
+
+     
+        public int Type { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+        public DateTime CreatedDateLocal { get; set; }
+
         public string Title { get; set; }
         public string Description { get; set; }
-        public DateTime CreatedDate { get; set; }
-        public string EventSource { get; set; }
-        public int ErrorCode { get; set; }
-        public int Category { get; set; }
-        public string StackTrace { get; set; }
-        public double ResponseTime { get; set; }
-    }
+        public string Source { get; set; }
 
+        public int ReferenceId { get; set; }
+        public int ApiEndpointId { get; set; }
+
+        public string SystemConnectorName { get; set; }
+    }
 }

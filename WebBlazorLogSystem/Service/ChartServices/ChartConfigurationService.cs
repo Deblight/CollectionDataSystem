@@ -17,14 +17,14 @@ namespace WebBlazorLogSystem.Service.ChartServices
         }
 
         // Fetch all chart configurations for a user
-        public async Task<List<ChartModel>> GetAllChartConfigurations(int userId)
+        public async Task<List<ChartConfigurationWeb>> GetAllChartConfigurations(int userId)
         {
-            var response = await _httpClient.GetFromJsonAsync<List<ChartModel>>($"https://localhost:7173/api/chartconfiguration/user/{userId}");
-            return response ?? new List<ChartModel>();
+            var response = await _httpClient.GetFromJsonAsync<List<ChartConfigurationWeb>>($"https://localhost:7173/api/chartconfiguration/user/{userId}");
+            return response ?? new List<ChartConfigurationWeb>();
         }
 
         // Create a new chart configuration
-        public async Task<int> CreateChartConfiguration(ChartModel chartModel)
+        public async Task<int> CreateChartConfiguration(ChartConfigurationWeb chartModel)
         {
             var response = await _httpClient.PostAsJsonAsync("https://localhost:7173/api/chartconfiguration", chartModel);
             if (response.IsSuccessStatusCode)
@@ -36,7 +36,7 @@ namespace WebBlazorLogSystem.Service.ChartServices
         }
 
         // Update an existing chart configuration
-        public async Task<bool> UpdateChartConfiguration(int chartConfigurationId, ChartModel chartModel)
+        public async Task<bool> UpdateChartConfiguration(int chartConfigurationId, ChartConfigurationWeb chartModel)
         {
             var response = await _httpClient.PutAsJsonAsync($"https://localhost:7173/api/chartconfiguration/{chartConfigurationId}", chartModel);
             return response.IsSuccessStatusCode;

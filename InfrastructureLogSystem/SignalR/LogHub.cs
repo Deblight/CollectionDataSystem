@@ -37,15 +37,12 @@ namespace InfrastructureLogSystem.SignalR
 
         public static bool HasActiveClients() => ActiveClients.Count > 0;
 
-        public async Task RequestLiveUpdates(int intervalMinutes)
+        public async Task RequestLiveUpdates(int intervalMinutes, int? apiEndpointId)
         {
-            Console.WriteLine($"Client {Context.ConnectionId} requested live updates every {intervalMinutes} minutes.");
-
-            _logger.LogInformation("RequestLiveUpdates called by Client={ClientId} with IntervalMinutes={IntervalMinutes}",
-                Context.ConnectionId, intervalMinutes);
-
-            await _liveEventService.StartLiveUpdatesAsync(intervalMinutes);
+            Console.WriteLine($"Client {Context.ConnectionId} requested live updates every {intervalMinutes} minutes for ApiEndpointId={apiEndpointId}");
+            await _liveEventService.StartLiveUpdatesAsync(intervalMinutes, apiEndpointId);
         }
+
 
     }
 

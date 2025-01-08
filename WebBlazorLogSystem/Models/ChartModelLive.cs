@@ -13,6 +13,7 @@
         public bool ShowErrors { get; set; } = true;
         public string ChartSize { get; set; }
         public int? LastUpdateMinute { get; set; }
+        public int? ApiEndpointId { get; set; }
 
         // New property to store the selected source for the chart
         public string Source { get; set; } = "All"; // Default to "All" to show all sources

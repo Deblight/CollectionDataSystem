@@ -25,19 +25,25 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
         {
             try
             {
+                // Hvis brugeren har valgt samme start- og slutdag, justerer du evt. endDate:
                 if (startDate == endDate)
                 {
-                    endDate = endDate.AddDays(1).AddTicks(-1); // End of the day
+                    endDate = endDate.AddDays(1).AddTicks(-1);
                 }
 
+                // Byg query-params med "o" format => ISO8601
                 var queryParams = new Dictionary<string, string>
-                {
-                    { "StartDate", startDate.ToString("yyyy-MM-ddTHH:mm:ss") },
-                    { "EndDate", endDate.ToString("yyyy-MM-ddTHH:mm:ss") }
-                };
+        {
+            { "StartDate", startDate.ToString("o") }, // fx 2025-01-01T02:35:52.1234567Z
+            { "EndDate", endDate.ToString("o") }
+        };
 
+                // Nu bruger du QueryHelpers til at lave en komplet URL
                 var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/SystemEvent/GetAll", queryParams);
+
+                // Kalder API’et
                 var systemEvents = await _httpClient.GetFromJsonAsync<List<SystemEventWeb>>(uri);
+
                 return systemEvents ?? new List<SystemEventWeb>();
             }
             catch (Exception ex)
@@ -46,6 +52,7 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
                 return new List<SystemEventWeb>();
             }
         }
+
 
         // NEW METHOD: Get historical events with interval and filters
         public async Task<List<SystemSignalRDTOUI>> GetHistoricalEventsAsync(DateTime endTime, int intervalMinutes, int? apiEndpointId = null)
@@ -164,6 +171,35 @@ namespace WebBlazorLogSystem.Service.Diagrams.SystemEventServices
                 return new List<SystemEventStatic>();
             }
         }
+        public async Task<List<SystemEventWeb>> GetDataGridViewAsync(
+     DateTime startDate,
+     DateTime endDate,
+     int? apiEndpointId)
+        {
+            try
+            {
+                var queryParams = new Dictionary<string, string>
+        {
+            { "StartDate", startDate.ToString("o") },
+            { "EndDate", endDate.ToString("o") }
+        };
+                if (apiEndpointId.HasValue)
+                {
+                    queryParams.Add("apiEndpointId", apiEndpointId.Value.ToString());
+                }
+
+                var uri = QueryHelpers.AddQueryString("https://localhost:7173/api/SystemEvent/GetDataGridView", queryParams);
+                var systemEvents = await _httpClient.GetFromJsonAsync<List<SystemEventWeb>>(uri);
+
+                return systemEvents ?? new List<SystemEventWeb>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error fetching data: {ex.Message}");
+                return new List<SystemEventWeb>();
+            }
+        }
+
 
     }
 

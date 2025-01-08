@@ -11,9 +11,12 @@ namespace WebBlazorLogSystem.Service.ServiceInterface
         Task StopSignalRConnection();
         bool IsConnected { get; }
 
-        // Eventet bruger nu SystemSignalRDTO
         event Func<SystemSignalRDTOUI, Task> OnReceiveSystemEventUpdate;
 
+        // Eksisterende signatur:
         Task StartLiveUpdatesAsync(int intervalMinutes);
+
+        // Ny overload, hvor du kan sende en valgfri apiEndpointId
+        Task StartLiveUpdatesAsync(int intervalMinutes, int? apiEndpointId);
     }
 }

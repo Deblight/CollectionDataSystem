@@ -26,6 +26,7 @@
                     <label for="chartTitle" class="form-label">Chart Title</label>
                     <input type="text" @bind="chartTitle" class="form-control" id="chartTitle" placeholder="Enter chart title">
                 </div>
+
                 <!-- Dropdown for chart type -->
                 <div class="mb-3">
                     <label for="chartType" class="form-label">Choose Chart Type</label>
@@ -34,6 +35,7 @@
                         <option value="line">Line Chart</option>
                     </select>
                 </div>
+
                 <!-- Dropdown for chart size -->
                 <div class="mb-3">
                     <label for="chartSize" class="form-label">Choose Chart Size</label>
@@ -43,6 +45,7 @@
                         <option value="large">Large (Full width)</option>
                     </select>
                 </div>
+
                 <!-- Event type checkboxes -->
                 <div class="form-group mt-3">
                     <label>Select Event Types to Display:</label>
@@ -59,6 +62,7 @@
                         <label class="form-check-label">Errors</label>
                     </div>
                 </div>
+
                 <!-- Interval range selector -->
                 <div class="form-group mt-3">
                     <label for="intervalRange">Select Update Interval (Minutes)</label>
@@ -67,6 +71,23 @@
                         <small>Selected Interval: @GetIntervalLabel()</small>
                     </div>
                 </div>
+
+                <!-- NEW: Dropdown for API Endpoint -->
+                <div class="form-group mt-3">
+                    <label for="apiSelect">Select API Endpoint</label>
+                    <select @bind="selectedApiEndpointId" class="form-select" id="apiSelect">
+                        <option value="">-- Select an API Endpoint --</option>
+                        @foreach (var endpoint in apiEndpoints)
+                        {
+                            <option value="@endpoint.ApiEndpointId">
+                                @endpoint.SystemConnectorName
+                            </option>
+
+                        }
+                    </select>
+                </div>
+                <!-- /NEW -->
+
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -98,25 +119,34 @@
 
     private List<ChartModelLive> charts = new List<ChartModelLive>();
 
+    // NEW: Gemmer liste af endpoints og det valgte ID
+    private List<ApiEndpointWeb> apiEndpoints = new();
+    private int? selectedApiEndpointId;
+
     protected override async Task OnInitializedAsync()
     {
+        // 1) Start SignalR
         await SignalRService.InitializeSignalRConnection();
-        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate; // Fjern først event-handleren for at undgå duplikater
+        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
         SignalRService.OnReceiveSystemEventUpdate += HandleSignalRUpdate;
-    }
 
+        // 2) Hent liste af endpoints
+        apiEndpoints = await SystemEventService.GetApiEndpointsAsync();
+        // /NEW
+    }
 
     private async Task AddChart()
     {
         Console.WriteLine($"[DEBUG] AddChart called with Title={chartTitle}, Type={selectedChartType}, Size={chartSize}, Interval={GetSelectedIntervalMinutes()} minutes.");
         Console.WriteLine($"[DEBUG] Show Events={showEvents}, Show Warnings={showWarnings}, Show Errors={showErrors}");
+        Console.WriteLine($"[DEBUG] SelectedApiEndpointId={selectedApiEndpointId}");
 
         var chartId = Guid.NewGuid().ToString();
         int intervalMinutes = GetSelectedIntervalMinutes();
 
-        // Hent historisk data
+        // Hent historisk data (ny overload med apiEndpointId)
         DateTime endTime = DateTime.Now;
-        var historicalData = await FetchHistoricalData(endTime, intervalMinutes);
+        var historicalData = await FetchHistoricalData(endTime, intervalMinutes, selectedApiEndpointId);
 
         Console.WriteLine($"[DEBUG] Historical data fetched. Count={historicalData.Count}");
 
@@ -158,16 +188,18 @@
 
         Console.WriteLine($"[DEBUG] Chart {chartId} initialized with historical data.");
 
-        // Start live opdateringer
-        await SignalRService.StartLiveUpdatesAsync(intervalMinutes);
+        // Start live opdateringer -> Overload med apiEndpointId
+        await SignalRService.StartLiveUpdatesAsync(intervalMinutes, selectedApiEndpointId);
     }
 
-
-
-    private async Task<List<SystemSignalRDTOUI>> FetchHistoricalData(DateTime endTime, int intervalMinutes)
+    // Ny overload med apiEndpointId
+    private async Task<List<SystemSignalRDTOUI>> FetchHistoricalData(DateTime endTime, int intervalMinutes, int? apiEndpointId)
     {
+        // Justerer endTime til nærmeste interval
         endTime = new DateTime(endTime.Year, endTime.Month, endTime.Day, endTime.Hour, (endTime.Minute / intervalMinutes) * intervalMinutes, 0);
-        return await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes);
+
+        // Kalder ISystemEventService, som tager en valgfri apiEndpointId
+        return await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes, apiEndpointId);
     }
 
     private int GetSelectedIntervalMinutes()
@@ -202,7 +234,6 @@
         return intervalLabel;
     }
 
-
     private async Task HandleSignalRUpdate(SystemSignalRDTOUI update)
     {
         Console.WriteLine($"[DEBUG] Handling update: IntervalStart={update.IntervalStart}, Type={update.Type}, Count={update.Count}");
@@ -216,8 +247,6 @@
         }
     }
 
-
-
     public async ValueTask DisposeAsync()
     {
         // Fjern event-tilmelding
@@ -225,3 +254,332 @@
         await SignalRService.StopSignalRConnection();
     }
 }
+
+
+
+
+
+
+
+
+
+
+@*
+// Dette er en test version af save custom grafs som er ved at blive udviklet 
+@page "/viewLiveData"
+@inject IJSRuntime JS
+@inject ISignalRService SignalRService
+@inject ISystemEventService SystemEventService
+@inject IChartConfigurationService ChartConfigurationService
+@attribute [Authorize]
+
+<h3>Live Data - Semi Mode Charts</h3>
+<link href="/css/DataView/LogDiagramStyling.css" rel="stylesheet" />
+<script src="OwnJS/LiveDataScript.js"></script>
+
+<div class="col-md-6">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#chartSettingsModal">Open Chart Settings</button>
+</div>
+
+<!-- Modal for Chart Settings -->
+<div class="modal fade" id="chartSettingsModal" tabindex="-1" aria-labelledby="chartSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="chartSettingsModalLabel">Chart Settings</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Input for chart title -->
+                <div class="mb-3 col-12">
+                    <label for="chartTitle" class="form-label">Chart Title</label>
+                    <input type="text" @bind="chartTitle" class="form-control" id="chartTitle" placeholder="Enter chart title">
+                </div>
+
+                <!-- Dropdown for chart type -->
+                <div class="mb-3">
+                    <label for="chartType" class="form-label">Choose Chart Type</label>
+                    <select @bind="selectedChartType" class="form-select" id="chartType">
+                        <option value="bar">Bar Chart</option>
+                        <option value="line">Line Chart</option>
+                    </select>
+                </div>
+
+                <!-- Dropdown for chart size -->
+                <div class="mb-3">
+                    <label for="chartSize" class="form-label">Choose Chart Size</label>
+                    <select @bind="chartSize" class="form-select" id="chartSize">
+                        <option value="small">Small (1/3 width)</option>
+                        <option value="medium">Medium (1/2 width)</option>
+                        <option value="large">Large (Full width)</option>
+                    </select>
+                </div>
+
+                <!-- Event type checkboxes -->
+                <div class="form-group mt-3">
+                    <label>Select Event Types to Display:</label>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" @bind="showEvents" />
+                        <label class="form-check-label">Events</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" @bind="showWarnings" />
+                        <label class="form-check-label">Warnings</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" @bind="showErrors" />
+                        <label class="form-check-label">Errors</label>
+                    </div>
+                </div>
+
+                <!-- Interval range selector -->
+                <div class="form-group mt-3">
+                    <label for="intervalRange">Select Update Interval (Minutes)</label>
+                    <input type="range" class="form-range" id="intervalRange" min="1" max="5" @bind="intervalRangeValue" />
+                    <div>
+                        <small>Selected Interval: @GetIntervalLabel()</small>
+                    </div>
+                </div>
+
+                <!-- Dropdown for API Endpoint -->
+                <div class="form-group mt-3">
+                    <label for="apiSelect">Select API Endpoint</label>
+                    <select @bind="selectedApiEndpointId" class="form-select" id="apiSelect">
+                        <option value="">-- Select an API Endpoint --</option>
+                        @foreach (var endpoint in apiEndpoints)
+                        {
+                            <option value="@endpoint.ApiEndpointId">
+                                @endpoint.SystemConnectorName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Save Chart Option -->
+                <div class="form-check mt-3">
+                    <input type="checkbox" class="form-check-input" id="saveChart" @bind="saveChart" />
+                    <label class="form-check-label" for="saveChart">Save this chart configuration</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" @onclick="AddChart">Add Chart</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="chart-grid mt-4">
+    @foreach (var chart in charts)
+    {
+        <div class="chart-container @(chart.ChartSize)">
+            <h4>@chart.ChartTitle</h4>
+            <button class="btn btn-danger btn-sm" @onclick="() => DeleteChart(chart.ChartId)">Delete</button>
+            <canvas id="@chart.ChartId" class="mt-3"></canvas>
+        </div>
+    }
+</div>
+
+@code {
+    private string chartTitle;
+    private string selectedChartType = "line";
+    private bool showEvents = true;
+    private bool showWarnings = true;
+    private bool showErrors = true;
+    private int intervalRangeValue = 5;
+    private string chartSize = "medium";
+    private bool saveChart = false;
+
+    private List<ChartModelLive> charts = new List<ChartModelLive>();
+    private List<ApiEndpointWeb> apiEndpoints = new();
+    private int? selectedApiEndpointId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1) Start SignalR
+        await SignalRService.InitializeSignalRConnection();
+        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
+        SignalRService.OnReceiveSystemEventUpdate += HandleSignalRUpdate;
+
+        // 2) Fetch endpoints
+        apiEndpoints = await SystemEventService.GetApiEndpointsAsync();
+
+        // 3) Load saved charts
+        var savedCharts = await ChartConfigurationService.GetAllChartConfigurations(1); // Replace '1' with dynamic UserId
+        foreach (var config in savedCharts)
+        {
+            var chart = ConvertToChartModelLive(config);
+            charts.Add(chart);
+            await InitializeChart(chart);
+
+            // Start SignalR updates for the chart
+            await SignalRService.StartLiveUpdatesAsync(chart.UpdateIntervalMinutes, chart.ApiEndpointId);
+        }
+    }
+
+    private async Task AddChart()
+    {
+        var chartId = Guid.NewGuid().ToString();
+        var intervalMinutes = GetSelectedIntervalMinutes();
+
+        // Fetch historical data
+        DateTime endTime = DateTime.Now;
+        var historicalData = await FetchHistoricalData(endTime, intervalMinutes, selectedApiEndpointId);
+
+        var groupedData = historicalData.GroupBy(d => d.IntervalStart)
+            .Select(g => new
+            {
+                Interval = g.Key.ToString("HH:mm"),
+                Events = g.FirstOrDefault(x => x.Type == 1)?.Count ?? 0,
+                Warnings = g.FirstOrDefault(x => x.Type == 2)?.Count ?? 0,
+                Errors = g.FirstOrDefault(x => x.Type == 3)?.Count ?? 0
+            }).ToList();
+
+        var newChart = new ChartModelLive
+            {
+                ChartId = chartId,
+                ChartTitle = chartTitle,
+                ChartType = selectedChartType,
+                ChartSize = chartSize,
+                UpdateIntervalMinutes = intervalMinutes,
+                ShowEvents = showEvents,
+                ShowWarnings = showWarnings,
+                ShowErrors = showErrors,
+                ApiEndpointId = selectedApiEndpointId
+            };
+
+        charts.Add(newChart);
+
+        await JS.InvokeVoidAsync("createChart", selectedChartType, chartId,
+            groupedData.Select(d => d.Interval).ToList(),
+            groupedData.Select(d => d.Events).ToList(),
+            groupedData.Select(d => d.Warnings).ToList(),
+            groupedData.Select(d => d.Errors).ToList(),
+            showEvents, showWarnings, showErrors, intervalMinutes);
+
+        if (saveChart)
+        {
+            await SaveChartConfiguration(newChart);
+        }
+
+        await SignalRService.StartLiveUpdatesAsync(intervalMinutes, selectedApiEndpointId);
+    }
+
+    private async Task SaveChartConfiguration(ChartModelLive chart)
+    {
+        var chartConfig = new ChartConfigurationWeb
+            {
+                Title = chart.ChartTitle,
+                ChartType = chart.ChartType,
+                Interval = chart.UpdateIntervalMinutes.ToString(),
+                Size = chart.ChartSize,
+                Api = chart.ApiEndpointId ?? 0,
+                Type = (chart.ShowEvents ? 1 : 0) | (chart.ShowWarnings ? 2 : 0) | (chart.ShowErrors ? 4 : 0)
+            };
+
+        await ChartConfigurationService.CreateChartConfiguration(chartConfig);
+    }
+
+
+    private async Task InitializeChart(ChartModelLive chart)
+    {
+        var historicalData = await FetchHistoricalData(DateTime.Now, chart.UpdateIntervalMinutes, chart.ApiEndpointId);
+
+        var groupedData = historicalData.GroupBy(d => d.IntervalStart)
+            .Select(g => new
+            {
+                Interval = g.Key.ToString("HH:mm"),
+                Events = g.FirstOrDefault(x => x.Type == 1)?.Count ?? 0,
+                Warnings = g.FirstOrDefault(x => x.Type == 2)?.Count ?? 0,
+                Errors = g.FirstOrDefault(x => x.Type == 3)?.Count ?? 0
+            }).ToList();
+
+        await JS.InvokeVoidAsync("createChart", chart.ChartType, chart.ChartId,
+            groupedData.Select(d => d.Interval).ToList(),
+            groupedData.Select(d => d.Events).ToList(),
+            groupedData.Select(d => d.Warnings).ToList(),
+            groupedData.Select(d => d.Errors).ToList(),
+            chart.ShowEvents, chart.ShowWarnings, chart.ShowErrors, chart.UpdateIntervalMinutes);
+
+        // Start SignalR opdateringer for denne graf
+        await SignalRService.StartLiveUpdatesAsync(chart.UpdateIntervalMinutes, chart.ApiEndpointId);
+    }
+
+
+    private ChartModelLive ConvertToChartModelLive(ChartConfigurationWeb config)
+    {
+        return new ChartModelLive
+            {
+                ChartId = config.ChartConfigurationId.ToString(),
+                ChartTitle = config.Title,
+                ChartType = config.ChartType,
+                ChartSize = config.Size,
+                UpdateIntervalMinutes = int.Parse(config.Interval),
+                ShowEvents = (config.Type & 1) != 0,
+                ShowWarnings = (config.Type & 2) != 0,
+                ShowErrors = (config.Type & 4) != 0,
+                ApiEndpointId = config.Api
+            };
+    }
+
+    private async Task<List<SystemSignalRDTOUI>> FetchHistoricalData(DateTime endTime, int intervalMinutes, int? apiEndpointId)
+    {
+        endTime = new DateTime(endTime.Year, endTime.Month, endTime.Day, endTime.Hour, (endTime.Minute / intervalMinutes) * intervalMinutes, 0);
+        return await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes, apiEndpointId);
+    }
+
+    private int GetSelectedIntervalMinutes()
+    {
+        return intervalRangeValue switch
+        {
+            1 => 1,
+            2 => 5,
+            3 => 10,
+            4 => 15,
+            5 => 30,
+            _ => 60
+        };
+    }
+
+    private async Task DeleteChart(string chartId)
+    {
+        var chartToRemove = charts.FirstOrDefault(chart => chart.ChartId == chartId);
+        if (chartToRemove != null)
+        {
+            // Fjern graf fra listen
+            charts.Remove(chartToRemove);
+
+
+            // Fjern graf fra klienten
+            await JS.InvokeVoidAsync("deleteChart", chartId);
+
+            // Slet grafkonfiguration fra serveren, hvis den er gemt
+            await ChartConfigurationService.DeleteChartConfiguration(int.Parse(chartToRemove.ChartId));
+
+            // Opdater UI
+            StateHasChanged();
+        }
+    }
+
+
+
+    private async Task HandleSignalRUpdate(SystemSignalRDTOUI update)
+    {
+        foreach (var chart in charts)
+        {
+            await JS.InvokeVoidAsync("updateChartData", chart.ChartId, update, chart.UpdateIntervalMinutes, chart.ShowEvents, chart.ShowWarnings, chart.ShowErrors);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
+        await SignalRService.StopSignalRConnection();
+    }
+
+    private string GetIntervalLabel()
+    {
+        return $"{GetSelectedIntervalMinutes()} Minutes";
+    }
+}
+ *@

@@ -1,14 +1,14 @@
 ﻿/* Apply the custom color when hovering over a nav-link */
 .navbar-nav .nav-link:hover {
-    background-color: #00d6ff !important;
-    color: white !important;
+    background-color: #00d6ff ;
+    color: white ;
     transition: background-color 0.3s ease;
 }
 
 /* Apply the custom color for the active link */
 .navbar-nav .nav-link.active {
-    background-color: #00d6ff !important;
-    color: white !important;
+    background-color: #00d6ff ;
+    color: white ;
 }
 
 /* Show dropdown on hover */
@@ -18,28 +18,28 @@
 }
 /* Dark Mode Styles */
 .dark-mode {
-    background-color: #121212 !important; /* Sort baggrund */
-    color: white !important; /* Hvid tekstfarve */
+    background-color: #121212 ; /* Sort baggrund */
+    color: white ; /* Hvid tekstfarve */
 }
 
     /* Dark mode for navbar */
     .dark-mode .navbar {
-        background-color: #333 !important; /* Mørk baggrund for navbar */
+        background-color: #333 ; /* Mørk baggrund for navbar */
     }
 
     /* Dark mode for dropdown */
     .dark-mode .dropdown-menu {
-        background-color: #444 !important;
-        color: white !important;
+        background-color: #444 ;
+        color: white ;
     }
 
     /* Dark mode for nav-links */
     .dark-mode .nav-link {
-        color: white !important;
+        color: white ;
     }
 
     /* Dark mode for buttons */
     .dark-mode .btn {
-        background-color: #555 !important;
-        color: white !important;
+        background-color: #555 ;
+        color: white ;
     }

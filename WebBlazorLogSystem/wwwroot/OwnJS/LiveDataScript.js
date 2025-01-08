@@ -106,26 +106,6 @@ function deleteChart(chartId) {
     }
 }
 
-/**
- * Opdaterer chart data med nye SignalR-opdateringer.
- * Parametre:
- *  - chartId: ID på canvas-elementet hvor chartet er placeret.
- *  - update: Objekt indeholdende bl.a. intervalStart (string med ISO-dato), type (int), count (int)
- *  - intervalMinutes: det interval der arbejdes med (bruges evt. til logging)
- *  - showEvents, showWarnings, showErrors: boolske værdier der afgør om datasettene er synlige.
- *
- * Denne funktion:
- * 1. Parser intervalStart til en dato.
- * 2. Genererer en label (HH:mm) baseret på datoen.
- * 3. Hvis label ikke findes, tilføjes en ny label + 0 til alle datasets.
- * 4. Opdaterer det relevante dataset med den nye count.
- * 5. Begrænser antallet af datapunkter til maxDataPoints.
- * 6. Opdaterer chartet.
- * 
- * Bemærk: Vi ændrer ikke hidden-status her, da det styres ved oprettelse.
- * Hvis du vil ændre visningen dynamisk undervejs, skal du kalde createChart igen 
- * eller tilføje en separat funktion, der opdaterer hidden-egenskaben på datasets.
- */
 function updateChartData(chartId, update, intervalMinutes, showEvents, showWarnings, showErrors) {
     console.log('updateChartData called with:', update); // Debug
 

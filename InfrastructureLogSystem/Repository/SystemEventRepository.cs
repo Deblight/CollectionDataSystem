@@ -44,10 +44,15 @@ namespace InfrastructureLogSystem.Repository
 
         public async Task<List<SystemEvent>> GetAllAsync()
         {
-            return await _context.SystemEvents
-                .Include(se => se.ApiEndpoint) // Inkluderer relateret SystemConnector-data
+            var list = await _context.SystemEvents
+                .Include(se => se.ApiEndpoint)
                 .ToListAsync();
+
+            _logger.LogInformation("GetAllAsync fetched {Count} SystemEvents from DB", list.Count);
+
+            return list;
         }
+
 
 
         public async Task UpdateAsync(SystemEvent systemEvent)
@@ -77,6 +82,24 @@ namespace InfrastructureLogSystem.Repository
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<List<SystemEvent>> GetEventsByCreatedDateAsync(
+    DateTime start,
+    DateTime end,
+    int? apiEndpointId = null)
+        {
+            // Start med at filtrere på CreatedDate
+            IQueryable<SystemEvent> query = _context.SystemEvents
+                .Include(se => se.ApiEndpoint)
+                .Where(e => e.CreatedDate >= start && e.CreatedDate <= end);
+
+            // Hvis apiEndpointId er angivet, filtrér yderligere
+            if (apiEndpointId.HasValue)
+            {
+                query = query.Where(e => e.ApiEndpointId == apiEndpointId.Value);
+            }
+
+            return await query.ToListAsync();
+        }
 
         public async Task<IEnumerable<SystemEvent>> GetEventsByTimeRangeAsync(DateTime start, DateTime end, int? apiEndpointId = null)
         {

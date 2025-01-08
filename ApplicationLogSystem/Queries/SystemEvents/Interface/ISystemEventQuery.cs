@@ -16,5 +16,9 @@ namespace ApplicationLogSystem.Queries.SystemEvents.Interface
             DateTime end,
             int? apiEndpointId = null,
             bool useLocalDate = false);
+        Task<List<SystemEventQuery>> GetByCreatedDateRangeAsync(
+    DateTime start,
+    DateTime end,
+    int? apiEndpointId = null);
     }
 }

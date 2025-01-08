@@ -47,8 +47,29 @@ namespace WebApiLogSystem.Controllers
             _liveEventService = liveEventService;
         }
 
-        // POST: api/SystemEvent/Create
-      
+        [HttpGet("GetDataGridView")]
+        public async Task<IActionResult> GetByCreatedDateRange(
+      [FromQuery] DateTime? StartDate,
+      [FromQuery] DateTime? EndDate,
+      [FromQuery] int? apiEndpointId = null)
+        {
+            try
+            {
+                // Sæt default-værdier, hvis de ikke er angivet
+                var start = StartDate ?? DateTime.MinValue;
+                var end = EndDate ?? DateTime.MaxValue;
+
+                // Kald query-laget
+                var events = await _systemEventQuery.GetByCreatedDateRangeAsync(start, end, apiEndpointId);
+
+                return Ok(events);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred: {ex.Message}");
+            }
+        }
+
 
         // PUT: api/SystemEvent/Update/5
         [HttpPut("Update/{id}")]
