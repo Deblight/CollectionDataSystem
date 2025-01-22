@@ -248,7 +248,10 @@ namespace ApplicationLogSystem.Services
                     {
                         evt.Source = "Unknown Source";
                     }
-
+                    if (string.IsNullOrEmpty(evt.Description))
+                    {
+                        evt.Description = "No description available";
+                    }
                     _logger.LogDebug("Event to be saved: Title: {Title}, CreatedDate: {CreatedDate}, ApiEndpointId: {ApiEndpointId}", evt.Title, evt.CreatedDate, evt.ApiEndpointId);
 
                     evt.CreatedDateLocal = DateTime.Now;

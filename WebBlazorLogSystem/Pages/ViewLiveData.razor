@@ -27,13 +27,11 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <!-- Chart Title -->
                 <div class="mb-3 col-12">
                     <label for="chartTitle" class="form-label">Chart Title</label>
                     <input type="text" @bind="chartTitle" class="form-control" id="chartTitle" placeholder="Enter chart title">
                 </div>
 
-                <!-- Chart Type -->
                 <div class="mb-3">
                     <label for="chartType" class="form-label">Choose Chart Type</label>
                     <select @bind="selectedChartType" class="form-select" id="chartType">
@@ -42,7 +40,6 @@
                     </select>
                 </div>
 
-                <!-- Chart Size -->
                 <div class="mb-3">
                     <label for="chartSize" class="form-label">Choose Chart Size</label>
                     <select @bind="chartSize" class="form-select" id="chartSize">
@@ -52,7 +49,6 @@
                     </select>
                 </div>
 
-                <!-- Event type checkboxes -->
                 <div class="form-group mt-3">
                     <label>Select Event Types to Display:</label>
                     <div class="form-check">
@@ -69,7 +65,6 @@
                     </div>
                 </div>
 
-                <!-- Interval range selector -->
                 <div class="form-group mt-3">
                     <label for="intervalRange">Select Update Interval (Minutes)</label>
                     <input type="range" class="form-range" id="intervalRange" min="1" max="5" @bind="intervalRangeValue" />
@@ -78,7 +73,6 @@
                     </div>
                 </div>
 
-                <!-- API Endpoint Dropdown -->
                 <div class="form-group mt-3">
                     <label for="apiSelect">Select API Endpoint</label>
                     <select @bind="selectedApiEndpointId" class="form-select" id="apiSelect">
@@ -92,7 +86,6 @@
                     </select>
                 </div>
 
-                <!-- Save Chart Option -->
                 <div class="form-check mt-3">
                     <input type="checkbox" class="form-check-input" id="saveChart" @bind="saveChart" />
                     <label class="form-check-label" for="saveChart">Save this chart configuration</label>
@@ -106,7 +99,6 @@
     </div>
 </div>
 
-<!-- Chart containers -->
 <div class="chart-grid mt-4">
     @foreach (var chart in charts)
     {
@@ -126,7 +118,7 @@
     private bool showErrors = true;
     private int intervalRangeValue = 5;
     private string chartSize = "medium";
-    private bool saveChart = false; // "Save this chart" checkbox
+    private bool saveChart = false;
 
     private List<ChartModelLive> charts = new();
     private List<ApiEndpointWeb> apiEndpoints = new();
@@ -134,49 +126,35 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // 1) Initialize SignalR and subscribe to updates
         await SignalRService.InitializeSignalRConnection();
         SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
         SignalRService.OnReceiveSystemEventUpdate += HandleSignalRUpdate;
 
-        // 2) Fetch available API endpoints
         apiEndpoints = await SystemEventService.GetApiEndpointsAsync();
 
-        // 3) Load any saved chart configurations (assuming user ID = 1 here for demo)
         var savedCharts = await ChartConfigurationService.GetAllChartConfigurations(1);
         foreach (var config in savedCharts)
         {
-            // Convert DB config to ChartModelLive
             var chart = ConvertToChartModelLive(config);
             charts.Add(chart);
-
-            // Initialize the chart with historical data and start SignalR
             await InitializeChart(chart);
         }
     }
 
-    /// <summary>
-    /// Creates a new chart based on user selections (title, event types, etc.)
-    /// </summary>
     private async Task AddChart()
     {
-        // Create a unique ID for the chart if it's new/unsaved
         var chartId = Guid.NewGuid().ToString();
         int intervalMinutes = GetSelectedIntervalMinutes();
 
-        // Fetch raw historical data
         DateTime endTime = DateTime.Now;
         var historicalData = await FetchHistoricalData(endTime, intervalMinutes, selectedApiEndpointId);
 
-        // 1) Filter out the event types the user did not select
         var filteredData = historicalData
-            .Where(d => (showEvents && d.Type == 1)     // Type 1 = Event
-                     || (showWarnings && d.Type == 2)  // Type 2 = Warning
-                     || (showErrors && d.Type == 3)    // Type 3 = Error
-                  )
+            .Where(d => (showEvents && d.Type == 1)
+                     || (showWarnings && d.Type == 2)
+                     || (showErrors && d.Type == 3))
             .ToList();
 
-        // 2) Group it by IntervalStart
         var groupedData = filteredData.GroupBy(d => d.IntervalStart)
             .Select(g => new
             {
@@ -187,7 +165,6 @@
             })
             .ToList();
 
-        // Build our new chart model
         var newChart = new ChartModelLive
             {
                 ChartId = chartId,
@@ -201,11 +178,9 @@
                 ApiEndpointId = selectedApiEndpointId
             };
 
-        // Add to local list
         charts.Add(newChart);
         StateHasChanged();
 
-        // Create the chart in JS with the grouped data
         await JS.InvokeVoidAsync("createChart",
                                  selectedChartType,
                                  chartId,
@@ -218,32 +193,24 @@
                                  showErrors,
                                  intervalMinutes);
 
-        // If user wants to save the chart config, persist it
         if (saveChart)
         {
             await SaveChartConfiguration(newChart);
         }
 
-        // Start receiving live updates via SignalR
         await SignalRService.StartLiveUpdatesAsync(intervalMinutes, selectedApiEndpointId);
     }
 
-    /// <summary>
-    /// Initializes a chart that was loaded from DB (so we already know ShowEvents, ShowWarnings, ShowErrors, etc.)
-    /// </summary>
     private async Task InitializeChart(ChartModelLive chart)
     {
-        // Load historical data
         var historicalData = await FetchHistoricalData(DateTime.Now, chart.UpdateIntervalMinutes, chart.ApiEndpointId);
 
-        // Filter out unselected event types
         var filteredData = historicalData
             .Where(d => (chart.ShowEvents && d.Type == 1)
                      || (chart.ShowWarnings && d.Type == 2)
                      || (chart.ShowErrors && d.Type == 3))
             .ToList();
 
-        // Group it by IntervalStart
         var groupedData = filteredData.GroupBy(d => d.IntervalStart)
             .Select(g => new
             {
@@ -254,7 +221,6 @@
             })
             .ToList();
 
-        // Create the chart in JS
         await JS.InvokeVoidAsync("createChart",
                                  chart.ChartType,
                                  chart.ChartId,
@@ -267,70 +233,38 @@
                                  chart.ShowErrors,
                                  chart.UpdateIntervalMinutes);
 
-        // Start live SignalR updates for this chart
         await SignalRService.StartLiveUpdatesAsync(chart.UpdateIntervalMinutes, chart.ApiEndpointId);
     }
 
-    /// <summary>
-    /// Persists a new chart configuration (bitmask logic is unchanged).
-    /// </summary>
-    private async Task SaveChartConfiguration(ChartModelLive chart)
-    {
-        var chartConfig = new ChartConfigurationWeb
-            {
-                ChartType = chart.ChartType,
-                Title = chart.ChartTitle,
-                Interval = chart.UpdateIntervalMinutes.ToString(),
-                Size = chart.ChartSize,
-                UserId = 1,  // or your actual user ID
-                Api = chart.ApiEndpointId ?? 0,
-
-                // Combine event checkboxes into a single bitmask:
-                //   1 = event, 2 = warning, 4 = error
-                Type = (chart.ShowEvents ? 1 : 0)
-                     | (chart.ShowWarnings ? 2 : 0)
-                     | (chart.ShowErrors ? 4 : 0)
-            };
-
-        // "CreateChartConfiguration" returns the newly created ID
-        int createdConfigId = await ChartConfigurationService.CreateChartConfiguration(chartConfig);
-        chart.ChartId = createdConfigId.ToString(); // Sync ID in chart model
-    }
-
-    /// <summary>
-    /// Called whenever a new SystemEvent update arrives via SignalR.
-    /// Skips updates for event-types that the chart is not showing.
-    /// </summary>
     private async Task HandleSignalRUpdate(SystemSignalRDTOUI update)
     {
         foreach (var chart in charts)
         {
-            // Optionally check for correct API Endpoint
-            if (chart.ApiEndpointId == null || chart.ApiEndpointId == update.ApiEndpointId)
-            {
-                // If this update is an event type the chart doesn't show, skip it
-                if ((update.Type == 1 && !chart.ShowEvents) ||
-                    (update.Type == 2 && !chart.ShowWarnings) ||
-                    (update.Type == 3 && !chart.ShowErrors))
-                {
-                    continue;
-                }
+            // 1) Check if chart's API matches
+            if (chart.ApiEndpointId.HasValue && chart.ApiEndpointId.Value != update.ApiEndpointId)
+                continue;
 
-                // Otherwise, update the chart in JS
-                await JS.InvokeVoidAsync("updateChartData",
-                                         chart.ChartId,
-                                         update,
-                                         chart.UpdateIntervalMinutes,
-                                         chart.ShowEvents,
-                                         chart.ShowWarnings,
-                                         chart.ShowErrors);
-            }
+            // 2) Check if chart's interval matches the LoopInterval from the server
+            if (chart.UpdateIntervalMinutes != update.LoopInterval)
+                continue;
+
+            // 3) Check if this chart wants the event type
+            bool skipType = (update.Type == 1 && !chart.ShowEvents)
+                            || (update.Type == 2 && !chart.ShowWarnings)
+                            || (update.Type == 3 && !chart.ShowErrors);
+            if (skipType) continue;
+
+            // 4) If all checks pass, update the chart
+            await JS.InvokeVoidAsync("updateChartData",
+                                     chart.ChartId,
+                                     update,
+                                     chart.UpdateIntervalMinutes,
+                                     chart.ShowEvents,
+                                     chart.ShowWarnings,
+                                     chart.ShowErrors);
         }
     }
 
-    /// <summary>
-    /// Fetches historical data for the given endpoint and interval.
-    /// </summary>
     private async Task<List<SystemSignalRDTOUI>> FetchHistoricalData(DateTime endTime, int intervalMinutes, int? apiEndpointId)
     {
         endTime = new DateTime(endTime.Year, endTime.Month, endTime.Day,
@@ -339,9 +273,27 @@
         return await SystemEventService.GetHistoricalEventsAsync(endTime, intervalMinutes, apiEndpointId);
     }
 
+    private async Task SaveChartConfiguration(ChartModelLive chart)
+    {
+        var chartConfig = new ChartConfigurationWeb
+            {
+                ChartType = chart.ChartType,
+                Title = chart.ChartTitle,
+                Interval = chart.UpdateIntervalMinutes.ToString(),
+                Size = chart.ChartSize,
+                UserId = 1,
+                Api = chart.ApiEndpointId ?? 0,
+                Type = (chart.ShowEvents ? 1 : 0)
+                     | (chart.ShowWarnings ? 2 : 0)
+                     | (chart.ShowErrors ? 4 : 0)
+            };
+
+        int createdConfigId = await ChartConfigurationService.CreateChartConfiguration(chartConfig);
+        chart.ChartId = createdConfigId.ToString();
+    }
+
     private ChartModelLive ConvertToChartModelLive(ChartConfigurationWeb config)
     {
-        // Decode the stored bitmask:
         bool events = (config.Type & 1) != 0;
         bool warnings = (config.Type & 2) != 0;
         bool errors = (config.Type & 4) != 0;
@@ -368,12 +320,10 @@
             charts.Remove(chartToRemove);
             await JS.InvokeVoidAsync("deleteChart", chartId);
 
-            // If it's a saved chart, remove from DB
             if (int.TryParse(chartId, out int configId))
             {
                 await ChartConfigurationService.DeleteChartConfiguration(configId);
             }
-
             StateHasChanged();
         }
     }
@@ -395,7 +345,6 @@
 
     public async ValueTask DisposeAsync()
     {
-        // Unsubscribe from SignalR
         SignalRService.OnReceiveSystemEventUpdate -= HandleSignalRUpdate;
         await SignalRService.StopSignalRConnection();
     }

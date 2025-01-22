@@ -14,6 +14,7 @@ namespace ApplicationLogSystem.Services.ServiceModel
         public int ApiEndpointId { get; set; }      // ID for API endpoint
         public string SystemConnectorName { get; set; } // Navn for frontend-visning
         public int SystemEventId { get; set; } // Add this if needed
+        public int LoopInterval { get; set; }
 
     }
 

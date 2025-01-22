@@ -58,7 +58,8 @@ namespace WebBlazorLogSystem.Service.Diagrams.LogsofSystem
                                 Type = update.Type,
                                 Count = update.Count,
                                 ApiEndpointId = update.ApiEndpointId,
-                                SystemConnectorName = update.SystemConnectorName
+                                SystemConnectorName = update.SystemConnectorName,
+                                LoopInterval = update.LoopInterval,
                             };
 
                             Console.WriteLine($"[DEBUG] Mapped UI update: {System.Text.Json.JsonSerializer.Serialize(uiUpdate)}");

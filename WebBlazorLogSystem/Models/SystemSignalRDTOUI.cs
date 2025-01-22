@@ -8,5 +8,7 @@
         public int ApiEndpointId { get; set; }
         public string SystemConnectorName { get; set; }
         public int SystemEventId { get; set; }
+        public int LoopInterval { get; set; }
+
     }
 }
